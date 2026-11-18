@@ -2,6 +2,7 @@ from email.message import EmailMessage
 from functools import wraps
 import os
 from pathlib import Path
+import re
 import smtplib
 import ssl
 
@@ -124,10 +125,16 @@ def registrazione():
         password = request.form.get('password', '')
         conferma_password = request.form.get('conferma_password', '')
 
-        if not nome or not cognome or not email or len(password) < 8:
+        email_valida = re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)
+        if not nome or not cognome or not email_valida:
             return render_template(
                 'registrazione.html',
-                errore="Inserisci tutti i dati e usa una password di almeno 8 caratteri.",
+                errore="Inserisci nome, cognome ed un indirizzo email valido.",
+            ), 400
+        if len(password) < 8 or len(password) > 128:
+            return render_template(
+                'registrazione.html',
+                errore="La password deve contenere tra 8 e 128 caratteri.",
             ), 400
         if password != conferma_password:
             return render_template(
@@ -142,7 +149,7 @@ def registrazione():
                 if not utente:
                     return render_template(
                         'registrazione.html',
-                        errore="Impossibile completare la registrazione. Controlla l'email oppure accedi.",
+                        errore="Esiste già un account attivo con questa email. Effettua il login.",
                     ), 400
         except mysql.connector.Error:
             app.logger.exception("Errore durante la registrazione")

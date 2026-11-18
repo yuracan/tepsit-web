@@ -174,7 +174,7 @@ def crea_utente(nome, cognome, email, password, ruolo="base"):
     if ruolo not in {"gestore", "base"} or not password:
         return False
 
-    password_hash = generate_password_hash(password)
+    password_hash = generate_password_hash(password, method="scrypt")
     conn = connetti_database()
     cursor = conn.cursor()
     query = """
