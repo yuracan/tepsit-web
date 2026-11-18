@@ -1,4 +1,5 @@
 import os
+import hmac
 from datetime import date
 from pathlib import Path
 
@@ -237,17 +238,39 @@ def autentica_utente(email, password):
             (email,),
         )
         utente = cursor.fetchone()
+
+        if not utente or not utente[6]:
+            return None
+
+        password_archiviata = utente[4]
+        metodi_hash = ("scrypt:", "pbkdf2:", "argon2:")
+
+        if password_archiviata.startswith(metodi_hash):
+            password_corretta = check_password_hash(password_archiviata, password)
+        else:
+            # Migrazione retroattiva: converte una vecchia password in chiaro.
+            password_corretta = hmac.compare_digest(password_archiviata, password)
+            if password_corretta:
+                nuovo_hash = generate_password_hash(password, method="scrypt")
+                cursor.execute(
+                    "UPDATE Utenti SET password_hash = %s WHERE ID = %s",
+                    (nuovo_hash, utente[0]),
+                )
+                conn.commit()
+
+        if not password_corretta:
+            return None
+
+        return {
+            "ID": utente[0],
+            "nome": utente[1],
+            "cognome": utente[2],
+            "email": utente[3],
+            "ruolo": utente[5],
+        }
+    except mysql.connector.Error:
+        conn.rollback()
+        raise
     finally:
         cursor.close()
         conn.close()
-
-    if not utente or not utente[6] or not check_password_hash(utente[4], password):
-        return None
-
-    return {
-        "ID": utente[0],
-        "nome": utente[1],
-        "cognome": utente[2],
-        "email": utente[3],
-        "ruolo": utente[5],
-    }
