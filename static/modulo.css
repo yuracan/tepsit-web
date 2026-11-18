@@ -1,0 +1,221 @@
+/* General page styling */
+body {
+    font-family: Arial, sans-serif;
+    background-color: #f2f4f8;
+    margin: 0;
+    color: #333;
+}
+
+/* Navbar */
+.navbar {
+  padding: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #ffffff;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+  position: sticky;
+  top: 0;
+}
+
+/* Logo */
+.logo {
+  font-size: 28px;
+  font-weight: 800;
+  color: #111827;
+  text-decoration: none;
+  letter-spacing: -1px;
+}
+
+.logo span {
+  color: #4f46e5;
+}
+
+/* Links */
+.nav-menu {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+.nav-menu a {
+  text-decoration: none;
+  color: #4b5563;
+  font-size: 15px;
+  font-weight: 500;
+  transition: color 0.2s ease;
+}
+
+.nav-menu a:hover,
+.nav-menu a.active {
+  color: #4f46e5;
+}
+
+/* CTA button */
+.nav-menu .nav-button {
+  padding: 12px 20px;
+  color: #ffffff;
+  background: #4f46e5;
+  border-radius: 8px;
+  transition: background 0.2s ease, 
+              transform 0.2s ease;
+}
+
+.nav-menu .nav-button:hover {
+  color: #ffffff;
+  background: #4338ca;
+  transform: translateY(-2px);
+}
+
+/* Layout principale */
+.dashboard {
+    display: flex;
+    min-height: 100vh;
+}
+
+.logo {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    font-size: 20px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.logo-icon {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    background: var(--primary);
+    color: white;
+    border-radius: 11px;
+    font-size: 20px;
+}
+
+.sidebar nav {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.nav-link {
+    color: #77798d;
+    border-radius: 9px;
+    font-size: 14px;
+    transition: 0.2s;
+}
+
+.nav-link:hover,
+.nav-link.active {
+    color: var(--primary);
+    background: #f0efff;
+    font-weight: 600;
+}
+
+.sidebar-footer {
+    margin-top: auto;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+/* Main heading */
+h1 {
+    text-align: center;
+    color: #2c3e50;
+    margin-bottom: 30px;
+}
+
+/* Form styling */
+form:not(header form) {
+    max-width: 450px;
+    margin: 0 auto;
+    padding: 30px;
+    background-color: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* Labels */
+label {
+    display: inline-block;
+    margin-bottom: 8px;
+    font-weight: bold;
+}
+
+/* Text and date inputs */
+input[type="text"],
+input[type="date"] {
+    width: 100%;
+    padding: 12px;
+    margin-top: 5px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    box-sizing: border-box;
+    font-size: 15px;
+}
+
+/* Input focus effect */
+input[type="text"]:focus,
+input[type="date"]:focus {
+    outline: none;
+    border-color: #3498db;
+    box-shadow: 0 0 5px rgba(52, 152, 219, 0.3);
+}
+
+/* Section title */
+p {
+    font-weight: bold;
+    margin-bottom: 12px;
+}
+
+/* Radio buttons and checkbox */
+input[type="radio"],
+input[type="checkbox"] {
+    accent-color: #3498db;
+    cursor: pointer;
+    margin-right: 5px;
+}
+
+/* Radio button labels */
+input[type="radio"] + label {
+    font-weight: normal;
+    margin-right: 12px;
+}
+
+/* Privacy label */
+input[type="checkbox"] + label {
+    font-weight: normal;
+    cursor: pointer;
+}
+
+/* Buttons */
+button {
+    padding: 12px 20px;
+    border: none;
+    border-radius: 6px;
+    font-size: 15px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+}
+
+/* Submit button */
+button[type="submit"] {
+    background-color: #3498db;
+    color: white;
+    margin-right: 10px;
+}
+
+button[type="submit"]:hover {
+    background-color: #2980b9;
+}
+
+/* Reset button */
+button[type="reset"] {
+    background-color: #e0e0e0;
+    color: #333;
+}
+
+button[type="reset"]:hover {
+    background-color: #c7c7c7;
+}

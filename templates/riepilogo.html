@@ -1,0 +1,59 @@
+
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Riepilogo del form</title>
+  <link rel="stylesheet" href="{{url_for('static', filename='riepilogo.css')}}">
+</head>
+<body>
+
+  <header class="navbar">
+        <a href="#" class="logo">Dashboard persone</a>
+        
+        <nav class="nav-menu">
+            <form action='/dashboard'><button>Home</button></form>
+            <form action='/modulo'><button>Nuova persona</button></form>
+            <form action='/logout' method='POST'>
+                <button class="btn-primary">Logout</button>
+            </form>
+        </nav>
+    </header>
+
+  <main class="summary-container">
+    <section class="summary-card">
+
+      <header class="summary-header">
+        <div class="icon">✓</div>
+        <div>
+          <h1>Riepilogo richiesta</h1>
+          <p>Verifica i dati prima di continuare</p>
+        </div>
+      </header>
+
+      <div class="divider"></div>
+
+      <section class="summary-section">
+        <h2>Dati personali</h2>
+
+        <div class="summary-item">
+          <span>Nome </span>
+          <strong>{{dati['nome']}}</strong>
+        </div>
+
+        <div class="summary-item">
+          <span>Data di nascita</span>
+          <strong>{{dati['data']}}</strong>
+        </div>
+
+        <div class="summary-item">
+          <span>Sesso</span>
+          <strong>{{dati['sesso']}}</strong>
+        </div>
+      </section>
+    </section>
+  </main>
+
+</body>
+</html>

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+    <title>Conferma email</title>
+</head>
+<body>
+    <h1>Conferma email</h1>
+    <p>{{ messaggio }}</p>
+
+    {% if scaduto %}
+        <p><a href="{{ url_for('rinvia_conferma') }}">Richiedi un nuovo link</a></p>
+    {% endif %}
+    {% if confermato %}
+        <p><a href="{{ url_for('login') }}">Vai al login</a></p>
+    {% endif %}
+</body>
+</html>

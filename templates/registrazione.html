@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+    <title>Registrazione</title>
+</head>
+<body>
+    <h1>Registrazione</h1>
+
+    {% if errore %}
+        <p class="error">{{ errore }}</p>
+    {% endif %}
+    {% if messaggio %}
+        <p>{{ messaggio }}</p>
+    {% endif %}
+
+    <form action="{{ url_for('registrazione') }}" method="post">
+        <label for="nome">Nome:</label>
+        <input type="text" id="nome" name="nome" autocomplete="given-name" required>
+
+        <br><br>
+
+        <label for="cognome">Cognome:</label>
+        <input type="text" id="cognome" name="cognome" autocomplete="family-name" required>
+
+        <br><br>
+
+        <label for="email">Email:</label>
+        <input type="email" id="email" name="email" autocomplete="email" required>
+
+        <br><br>
+
+        <label for="password">Password (almeno 8 caratteri):</label>
+        <input type="password" id="password" name="password" minlength="8" autocomplete="new-password" required>
+
+        <br><br>
+
+        <label for="conferma_password">Conferma password:</label>
+        <input type="password" id="conferma_password" name="conferma_password" minlength="8" autocomplete="new-password" required>
+
+        <br><br>
+
+        <button type="submit">Crea account</button>
+    </form>
+
+    <p><a href="{{ url_for('login') }}">Torna al login</a></p>
+    <p><a href="{{ url_for('rinvia_conferma') }}">Hai già richiesto un account? Reinvia la conferma</a></p>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+    <title>Reinvia conferma</title>
+</head>
+<body>
+    <h1>Reinvia conferma</h1>
+
+    {% if errore %}
+        <p class="error">{{ errore }}</p>
+    {% endif %}
+    {% if messaggio %}
+        <p>{{ messaggio }}</p>
+    {% endif %}
+
+    <form action="{{ url_for('rinvia_conferma') }}" method="post">
+        <label for="email">Email usata per la registrazione:</label>
+        <input type="email" id="email" name="email" autocomplete="email" required>
+        <br><br>
+        <button type="submit">Invia nuovo link</button>
+    </form>
+
+    <p><a href="{{ url_for('login') }}">Torna al login</a></p>
+</body>
+</html>

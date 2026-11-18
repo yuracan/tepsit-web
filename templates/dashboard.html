@@ -1,0 +1,123 @@
+
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Persone</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css')}}">
+</head>
+<body>
+    
+    <header class="navbar">
+        <a href="#" class="logo">Dashboard persone</a>
+        
+        <nav class="nav-menu">
+            <form action='/dashboard'><button>Home</button></form>
+            <form action='/modulo'><button>Nuova persona</button></form>
+            <form action='/logout' method='POST'>
+                <button class="btn-primary">Logout</button>
+            </form>
+        </nav>
+    </header>
+
+    <div class="dashboard">
+
+        <!-- Contenuto principale -->
+        <main class="main-content">
+
+            <header class="topbar">
+                <div>
+                    <p class="breadcrumb">Gestione / Anagrafica</p>
+                    <h1>Dashboard persone</h1>
+                    <p class="subtitle">
+                        Visualizza e gestisci le persone registrate.
+                    </p>
+                </div>
+            </header>
+
+            <!-- Filtri -->
+            <section class="panel" id="persone">
+                <div class="panel-header">
+                    <div>
+                        <h2>Elenco persone</h2>
+                        <p>Consulta e filtra i dati anagrafici.</p>
+                    </div>
+                </div>
+
+                <form class="filters" action="dashboard" method="get">
+                    <div class="field search-field">
+                        <label for="nome">Cerca per nome</label>
+                        <input
+                            type="search"
+                            id="nome"
+                            name="nome"
+                            placeholder="Es. Mario Rossi">
+                    </div>
+
+                    <div class="field">
+                        <label for="sesso">Sesso</label>
+                        <select id="sesso" name="sesso">
+                            <option value="">Tutti</option>
+                            <option value="maschio">Maschio</option>
+                            <option value="femmina">Femmina</option>
+                            <option value="altro">Altro</option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="data-da">Nato/a dal</label>
+                        <input type="date" id="data-da" name="data_da">
+                    </div>
+
+                    <div class="field">
+                        <label for="data-a">Nato/a al</label>
+                        <input type="date" id="data-a" name="data_a">
+                    </div>
+
+                    <button class="btn-primary filter-btn" type="submit">
+                        Filtra
+                    </button>
+
+                    <a href="{{ url_for('dashboard') }}" class="btn-secondary">
+                        Reset
+                    </a>
+                </form>
+
+                <!-- Tabella -->
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Nome e cognome</th>
+                                <th>Data di nascita</th>
+                                <th>Sesso</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for persona in dati['persone'] %}
+                            <tr>
+                                <td><strong>{{persona['Nome']}}</strong></td>
+                                <td>{{persona['Data_nascita']}}</td>
+                                <td>{{persona['Sesso']}}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="table-footer">
+                    <span>Visualizzate {% if dati['len'] %}{{dati['len']}}{% else %}0{% endif %} persone</span>
+                </div>
+            </section>
+
+            <footer class="footer">
+                PeopleManager · Dashboard anagrafica
+            </footer>
+
+        </main>
+    </div>
+
+</body>
+</html>

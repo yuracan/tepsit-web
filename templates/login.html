@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet"  href="{{ url_for('static', filename='login.css') }}">
+    <title>Modulo</title>
+</head>
+<body>
+
+    <h1>Login</h1>
+
+    <form action="login" method="post">
+
+        <!-- Campo di input testuale -->
+        <label for="email">Email:</label>
+        <input type="email" id="email" name="email"
+               placeholder="nome@esempio.it" required>
+
+        <br><br>
+
+        <label for="password">Password:</label>
+        <input type="password" id="password" name="password"
+               placeholder="Password" required>
+
+        <br><br>
+
+        <!-- Checkbox -->
+        <input type="checkbox" id="privacy" name="privacy" value="accettata" required>
+        <label for="privacy">Accetto <a href="informativa">l'informativa sulla privacy</a></label>
+
+        <br><br>
+        {% if error == True %}
+            <p class="error">{{ messaggio or 'Credenziali errate' }}</p>
+            <br>
+        {%endif%}
+        <!-- Pulsante di invio -->
+        <button type="submit">Invia</button>
+
+        <button type="reset">Cancella</button>
+
+    </form>
+    <p><a href="{{ url_for('registrazione') }}">Crea un account</a></p>
+    <p><a href="{{ url_for('rinvia_conferma') }}">Reinvia email di conferma</a></p>
+
+</body>
+</html>

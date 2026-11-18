@@ -1,0 +1,70 @@
+
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet"  href="{{ url_for('static', filename='modulo.css') }}">
+    <title>Modulo</title>
+    
+</head>
+<body>
+
+    <header class="navbar">
+        <a href="#" class="logo">Dashboard persone</a>
+        
+        <nav class="nav-menu">
+            <form action='/dashboard'><button>Home</button></form>
+            <form action='/modulo'><button>Nuova persona</button></form>
+            <form action='/logout' method='POST'>
+                <button class="btn-primary">Logout</button>
+            </form>
+        </nav>
+    </header>
+    
+    <h1>Modulo</h1>
+
+    <form action="submit" method="post">
+
+        <!-- Campo di input testuale -->
+        <label for="nome">Nome e cognome:</label>
+        <input type="text" id="nome" name="nome"
+               placeholder="Inserisci il tuo nome" required>
+
+        <br><br>
+
+        <!-- Campo data -->
+        <label for="data">Data di nascita:</label>
+        <input type="date" id="data" name="data" required>
+
+        <br><br>
+
+        <!-- Radio button -->
+        <p>Sesso:</p>
+
+        <input type="radio" id="maschio" name="sesso" value="maschio" required>
+        <label for="maschio">Maschio</label>
+
+        <input type="radio" id="femmina" name="sesso" value="femmina">
+        <label for="femmina">Femmina</label>
+
+        <input type="radio" id="altro" name="sesso" value="altro">
+        <label for="altro">Altro</label>
+
+        <br><br>
+
+        <!-- Checkbox -->
+        <input type="checkbox" id="privacy" name="privacy" value="accettata" required>
+        <label for="privacy">Accetto <a href="informativa">l'informativa sulla privacy</a></label>
+
+        <br><br>
+
+        <!-- Pulsante di invio -->
+        <button type="submit">Invia</button>
+
+        <button type="reset">Cancella</button>
+
+    </form>
+    
+</body>
+</html>
