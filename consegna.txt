@@ -19,3 +19,4 @@ Logo del sito web
 Sito pubblicato online (github fa da piattaforma hosting, python anywhere,...)
 un po’ di js nel frontend per rendere il front end dinamico
 un .env
+inserire data di ultima modifica, data di creazione, utente di ultima modifica

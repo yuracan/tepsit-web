@@ -61,8 +61,7 @@ def visualizza_persone():
 def inserisci_persona(nome, data_nascita, sesso, cod_classe=None):
     parti_nome = (nome or "").strip().split(maxsplit=1)
     if len(parti_nome) != 2:
-        print("Inserisci sia il nome sia il cognome")
-        return
+        return False, "Inserisci sia il nome sia il cognome"
 
     nome, cognome = parti_nome
     sesso_db = {
@@ -73,23 +72,19 @@ def inserisci_persona(nome, data_nascita, sesso, cod_classe=None):
         "altro": "Altro",
     }.get((sesso or "").strip().lower())
     if sesso_db is None:
-        print("Errore: sesso non valido")
-        return
+        return False, "Sesso non valido"
 
     try:
         data_nascita = date.fromisoformat(data_nascita)
     except (TypeError, ValueError):
-        print("Data non valida. Usa il formato AAAA-MM-GG")
-        return
+        return False, "Data non valida. Usa il formato AAAA-MM-GG"
 
     if cod_classe is None:
-        print("Errore: l'ID della classe è obbligatorio")
-        return
+        return False, "L'ID della classe è obbligatorio"
     try:
         cod_classe = int(cod_classe)
     except (TypeError, ValueError):
-        print("Errore: ID della classe non valido")
-        return
+        return False, "ID della classe non valido"
 
     conn = connetti_database()
     cursor = conn.cursor()
@@ -100,10 +95,10 @@ def inserisci_persona(nome, data_nascita, sesso, cod_classe=None):
     try:
         cursor.execute(query, (nome, cognome, data_nascita, sesso_db, cod_classe))
         conn.commit()
-        print("Studente inserito correttamente")
-    except mysql.connector.Error as errore:
+        return True, "Studente inserito correttamente"
+    except mysql.connector.Error:
         conn.rollback()
-        print("Errore durante l'inserimento:", errore)
+        raise
     finally:
         cursor.close()
         conn.close()

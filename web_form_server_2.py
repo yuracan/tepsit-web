@@ -260,6 +260,7 @@ def form():
 
 
 @app.route('/informativa')
+@login_check
 def info():
     return render_template('informativa.html')
 
@@ -267,12 +268,34 @@ def info():
 @app.route('/submit',methods=['POST'])
 @login_check
 def data():
+    nome = request.form.get('nome', '')
+    data_nascita = request.form.get('data', '')
+    sesso = request.form.get('sesso', '')
+    cod_classe = request.form.get('cod_classe', '')
+
+    try:
+        inserito, messaggio = DB_tool.inserisci_persona(
+            nome,
+            data_nascita,
+            sesso,
+            cod_classe,
+        )
+    except (mysql.connector.Error, RuntimeError):
+        app.logger.exception("Errore durante l'inserimento dello studente")
+        return render_template(
+            'modulo.html',
+            errore="Impossibile inserire lo studente. Controlla i dati e riprova.",
+        ), 503
+
+    if not inserito:
+        return render_template('modulo.html', errore=messaggio), 400
+
     session['riepilogo'] = {
-        'nome': request.form.get('nome'),
-        'data': request.form.get('data'),
-        'sesso': request.form.get('sesso'),
+        'nome': nome,
+        'data': data_nascita,
+        'sesso': sesso,
     }
-    return redirect(url_for('riepilogo'))
+    return redirect(url_for('dashboard'))
 
 
 @app.route('/riepilogo')

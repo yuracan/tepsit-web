@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="it">
 <head>
@@ -23,6 +22,10 @@
     </header>
     
     <h1>Modulo</h1>
+
+    {% if errore %}
+        <p style="color: red;">{{ errore }}</p>
+    {% endif %}
 
     <form action="submit" method="post">
 
@@ -50,6 +53,13 @@
 
         <input type="radio" id="altro" name="sesso" value="altro">
         <label for="altro">Altro</label>
+
+        <br><br>
+
+        <!-- Campo classe -->
+        <label for="cod_classe">ID classe:</label>
+        <input type="number" id="cod_classe" name="cod_classe"
+               placeholder="Inserisci l'ID della classe" min="1" required>
 
         <br><br>
 
