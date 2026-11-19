@@ -34,8 +34,13 @@ def esegui_select(cursor, query, parametri=None):
 def _query_studenti():
     return """
         SELECT
+            ID,
             CONCAT(nome, ' ', cognome) AS Nome,
+            nome,
+            cognome,
             data_nascita AS Data_nascita,
+            sesso,
+            cod_Classe,
             CASE sesso
                 WHEN 'M' THEN 'Maschio'
                 WHEN 'F' THEN 'Femmina'
@@ -266,6 +271,205 @@ def autentica_utente(email, password):
     except mysql.connector.Error:
         conn.rollback()
         raise
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def modifica_persona(persona_id, nome, data_nascita, sesso, cod_classe=None):
+    parti_nome = (nome or "").strip().split(maxsplit=1)
+    if len(parti_nome) != 2:
+        return False, "Inserisci sia il nome sia il cognome"
+
+    nome, cognome = parti_nome
+    sesso_db = {
+        "maschio": "M", "m": "M",
+        "femmina": "F", "f": "F",
+        "altro": "Altro",
+    }.get((sesso or "").strip().lower())
+    if sesso_db is None:
+        return False, "Sesso non valido"
+
+    try:
+        data_nascita = date.fromisoformat(data_nascita)
+        persona_id = int(persona_id)
+        cod_classe = int(cod_classe)
+    except (TypeError, ValueError):
+        return False, "Dati dello studente non validi"
+
+    conn = connetti_database()
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "UPDATE Studenti SET nome=%s, cognome=%s, data_nascita=%s, sesso=%s, cod_Classe=%s WHERE ID=%s",
+            (nome, cognome, data_nascita, sesso_db, cod_classe, persona_id),
+        )
+        conn.commit()
+        return cursor.rowcount == 1, "Studente aggiornato correttamente" if cursor.rowcount == 1 else "Studente non trovato"
+    except mysql.connector.Error:
+        conn.rollback()
+        raise
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def elimina_persona(persona_id):
+    conn = connetti_database()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("DELETE FROM Studenti WHERE ID=%s", (int(persona_id),))
+        conn.commit()
+        return cursor.rowcount == 1
+    except mysql.connector.Error:
+        conn.rollback()
+        raise
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def visualizza_utenti():
+    conn = connetti_database()
+    cursor = conn.cursor()
+    try:
+        return esegui_select(
+            cursor,
+            "SELECT ID, nome, cognome, email, ruolo, attivo FROM Utenti "
+            "ORDER BY ruolo, cognome, nome",
+        )
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def visualizza_utenti_base():
+    conn = connetti_database()
+    cursor = conn.cursor()
+    try:
+        return esegui_select(
+            cursor,
+            "SELECT ID, nome, cognome, email, ruolo, attivo FROM Utenti "
+            "WHERE ruolo='base' ORDER BY cognome, nome",
+        )
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def modifica_utente(utente_id, nome, cognome, email, ruolo, attivo=True, password=None):
+    utente_id = int(utente_id)
+    ruolo = ruolo.strip().lower()
+    attivo = 1 if attivo else 0
+
+    if ruolo not in {"base", "gestore"}:
+        return False
+
+    conn = connetti_database()
+    cursor = conn.cursor()
+    try:
+        if password:
+            password_hash = generate_password_hash(password, method="scrypt")
+            cursor.execute(
+                "UPDATE Utenti SET nome=%s, cognome=%s, email=%s, ruolo=%s, attivo=%s, password_hash=%s WHERE ID=%s",
+                (nome.strip(), cognome.strip(), email.strip().lower(), ruolo, attivo, password_hash, utente_id),
+            )
+        else:
+            cursor.execute(
+                "UPDATE Utenti SET nome=%s, cognome=%s, email=%s, ruolo=%s, attivo=%s WHERE ID=%s",
+                (nome.strip(), cognome.strip(), email.strip().lower(), ruolo, attivo, utente_id),
+            )
+        conn.commit()
+        return cursor.rowcount == 1
+    except mysql.connector.Error:
+        conn.rollback()
+        raise
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def elimina_utente(utente_id):
+    conn = connetti_database()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("DELETE FROM Utenti WHERE ID=%s", (int(utente_id),))
+        conn.commit()
+        return cursor.rowcount == 1
+    except mysql.connector.Error:
+        conn.rollback()
+        raise
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def visualizza_voti(studente=None, materia=None, tipologia=None, periodo=None,
+                    anno_scolastico=None, data_da=None, data_a=None,
+                    nome_utente=None, cognome_utente=None):
+    condizioni = []
+    parametri = []
+
+    if studente:
+        condizioni.append("LOWER(CONCAT(s.nome, ' ', s.cognome)) LIKE LOWER(%s)")
+        parametri.append(f"%{studente}%")
+    if materia:
+        condizioni.append("LOWER(m.nome) LIKE LOWER(%s)")
+        parametri.append(f"%{materia}%")
+    if tipologia:
+        condizioni.append("v.tipologia = %s")
+        parametri.append(tipologia)
+    if periodo:
+        condizioni.append("v.periodo = %s")
+        parametri.append(periodo)
+    if anno_scolastico:
+        condizioni.append("v.anno_scolastico = %s")
+        parametri.append(anno_scolastico)
+    if data_da:
+        try:
+            data_da = date.fromisoformat(data_da)
+        except (TypeError, ValueError):
+            data_da = None
+        if data_da:
+            condizioni.append("v.data_voto >= %s")
+            parametri.append(data_da)
+    if data_a:
+        try:
+            data_a = date.fromisoformat(data_a)
+        except (TypeError, ValueError):
+            data_a = None
+        if data_a:
+            condizioni.append("v.data_voto <= %s")
+            parametri.append(data_a)
+    if nome_utente and cognome_utente:
+        condizioni.append("s.nome = %s")
+        parametri.append(nome_utente)
+        condizioni.append("s.cognome = %s")
+        parametri.append(cognome_utente)
+
+    conn = connetti_database()
+    cursor = conn.cursor()
+    try:
+        query = """
+            SELECT
+                v.ID,
+                CONCAT(s.nome, ' ', s.cognome) AS studente,
+                m.nome AS materia,
+                v.voto,
+                v.tipologia,
+                v.peso,
+                v.periodo,
+                v.data_voto,
+                v.descrizione,
+                v.anno_scolastico
+            FROM voti v
+            JOIN studenti s ON s.ID = v.cod_Studente
+            JOIN materie m ON m.ID = v.cod_Materia
+        """
+        if condizioni:
+            query += " WHERE " + " AND ".join(condizioni)
+        query += " ORDER BY v.anno_scolastico DESC, v.data_voto DESC, s.cognome, s.nome"
+        return esegui_select(cursor, query, tuple(parametri))
     finally:
         cursor.close()
         conn.close()

@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import smtplib
 import ssl
+import hmac
 
 from flask import Flask, redirect, render_template, request, session, url_for
 import mysql.connector
@@ -26,16 +27,19 @@ def _token_conferma(email):
 
 
 def _invia_email_conferma(email, nome):
-    smtp_host = os.getenv("SMTP_HOST")
-    smtp_user = os.getenv("SMTP_USER")
-    smtp_password = os.getenv("SMTP_PASSWORD")
-    mittente = os.getenv("SMTP_FROM") or smtp_user
+    smtp_host = os.getenv("SMTP_HOST", "").strip()
+    smtp_user = os.getenv("SMTP_USER", "").strip()
+    smtp_password = os.getenv("SMTP_PASSWORD", "").strip()
+    mittente = (os.getenv("SMTP_FROM") or smtp_user).strip()
     porta = int(os.getenv("SMTP_PORT", "587"))
+    timeout = int(os.getenv("SMTP_TIMEOUT", "15"))
     usa_ssl = os.getenv("SMTP_USE_SSL", "false").lower() == "true"
     usa_starttls = os.getenv("SMTP_STARTTLS", "true").lower() == "true"
 
     if not smtp_host or not mittente:
         raise RuntimeError("Configurazione SMTP incompleta nel file .env")
+    if smtp_user and not smtp_password:
+        raise RuntimeError("SMTP_PASSWORD non configurata nel file .env")
 
     token = _token_conferma(email)
     link = url_for("conferma_email", token=token, _external=True)
@@ -52,16 +56,16 @@ def _invia_email_conferma(email, nome):
 
     contesto_ssl = ssl.create_default_context()
     if usa_ssl:
-        with smtplib.SMTP_SSL(smtp_host, porta, context=contesto_ssl) as server:
+        with smtplib.SMTP_SSL(smtp_host, porta, timeout=timeout, context=contesto_ssl) as server:
             if smtp_user:
-                server.login(smtp_user, smtp_password or "")
+                server.login(smtp_user, smtp_password)
             server.send_message(messaggio)
     else:
-        with smtplib.SMTP(smtp_host, porta) as server:
+        with smtplib.SMTP(smtp_host, porta, timeout=timeout) as server:
             if usa_starttls:
                 server.starttls(context=contesto_ssl)
             if smtp_user:
-                server.login(smtp_user, smtp_password or "")
+                server.login(smtp_user, smtp_password)
             server.send_message(messaggio)
 
 
@@ -79,6 +83,21 @@ def login_check(f):
     def check(*args, **kwargs):
         if session.get('token') != 'autorizzato':
             return redirect(url_for('login'))
+        return f(*args, **kwargs)
+    return check
+
+
+def gestore_check(f):
+    @wraps(f)
+    def check(*args, **kwargs):
+        if session.get('token') != 'autorizzato':
+            return redirect(url_for('login'))
+        if session.get('ruolo') != 'gestore':
+            return render_template(
+                'dashboard.html',
+                dati={'persone': DB_tool.visualizza_persone(), 'len': 0},
+                errore="Operazione riservata ai gestori.",
+            ), 403
         return f(*args, **kwargs)
     return check
 
@@ -106,6 +125,8 @@ def login():
             session.clear()
             session['token'] = 'autorizzato'
             session['utente_id'] = utente['ID']
+            session['nome'] = utente['nome']
+            session['cognome'] = utente['cognome']
             session['ruolo'] = utente['ruolo']
             return redirect(url_for('dashboard'))
         return render_template('login.html', error=True)
@@ -124,6 +145,8 @@ def registrazione():
         email = request.form.get('email', '').strip().lower()
         password = request.form.get('password', '')
         conferma_password = request.form.get('conferma_password', '')
+        codice_gestore = request.form.get('codice_gestore', '').strip()
+        codice_configurato = os.getenv('CODICE_GESTORE', '').strip()
 
         email_valida = re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)
         if not nome or not cognome or not email_valida:
@@ -142,7 +165,22 @@ def registrazione():
             ), 400
 
         try:
-            creato = DB_tool.crea_utente(nome, cognome, email, password, ruolo="base")
+            if codice_gestore:
+                if not codice_configurato:
+                    return render_template(
+                        'registrazione.html',
+                        errore="La registrazione come gestore non è configurata.",
+                    ), 503
+                if not hmac.compare_digest(codice_gestore, codice_configurato):
+                    return render_template(
+                        'registrazione.html',
+                        errore="Codice segreto gestore non valido.",
+                    ), 400
+                ruolo_registrazione = 'gestore'
+            else:
+                ruolo_registrazione = 'base'
+
+            creato = DB_tool.crea_utente(nome, cognome, email, password, ruolo=ruolo_registrazione)
             utente = {"nome": nome}
             if not creato:
                 utente = DB_tool.utente_in_attesa(email)
@@ -244,19 +282,64 @@ def dashboard():
     else:
         db=DB_tool.cerca_persone(nome,sesso,data_da,data_a)
 
+    filtro_studente = request.args.get('v_studente', '').strip() or None
+    filtro_materia = request.args.get('v_materia', '').strip() or None
+    filtro_tipologia = request.args.get('v_tipologia', '').strip() or None
+    filtro_periodo = request.args.get('v_periodo', '').strip() or None
+    filtro_anno = request.args.get('v_anno', '').strip() or None
+    filtro_data_da = request.args.get('v_data_da', '').strip() or None
+    filtro_data_a = request.args.get('v_data_a', '').strip() or None
+
+    try:
+        if session.get('ruolo') == 'base':
+            filtro_studente_proprio = None
+            nome_proprio = session.get('nome')
+            cognome_proprio = session.get('cognome')
+        else:
+            filtro_studente_proprio = filtro_studente
+            nome_proprio = None
+            cognome_proprio = None
+
+        voti = DB_tool.visualizza_voti(
+            filtro_studente_proprio,
+            filtro_materia,
+            filtro_tipologia,
+            filtro_periodo,
+            filtro_anno,
+            filtro_data_da,
+            filtro_data_a,
+            nome_proprio,
+            cognome_proprio,
+        )
+    except mysql.connector.Error:
+        app.logger.exception("Errore durante la lettura dei voti")
+        voti = []
+
     return render_template(
         'dashboard.html',
         dati={
             'persone': db,
-            'len': len(db)
-        }
+            'len': len(db),
+            'voti': voti,
+        },
+        ruolo=session.get('ruolo'),
+        filtri_voti={
+            'studente': filtro_studente or '',
+            'materia': filtro_materia or '',
+            'tipologia': filtro_tipologia or '',
+            'periodo': filtro_periodo or '',
+            'anno': filtro_anno or '',
+            'data_da': filtro_data_da or '',
+            'data_a': filtro_data_a or '',
+        },
     )
-        
+
 
 @app.route('/modulo')
 @login_check
+@gestore_check
 def form():
-    return render_template('modulo.html')
+    return render_template('modulo.html', ruolo=session.get('ruolo'))
 
 
 @app.route('/informativa')
@@ -265,8 +348,9 @@ def info():
     return render_template('informativa.html')
 
 
-@app.route('/submit',methods=['POST'])
+@app.route('/submit', methods=['POST'])
 @login_check
+@gestore_check
 def data():
     nome = request.form.get('nome', '')
     data_nascita = request.form.get('data', '')
@@ -298,10 +382,100 @@ def data():
     return redirect(url_for('dashboard'))
 
 
-@app.route('/riepilogo')
+@app.route('/studenti/<int:persona_id>/modifica', methods=['POST'])
 @login_check
-def riepilogo():
-    return render_template('riepilogo.html', dati=session.get('riepilogo', {}))
+@gestore_check
+def modifica_persona(persona_id):
+    try:
+        modificato, messaggio = DB_tool.modifica_persona(
+            persona_id,
+            request.form.get('nome', ''),
+            request.form.get('data_nascita', ''),
+            request.form.get('sesso', ''),
+            request.form.get('cod_classe', ''),
+        )
+    except mysql.connector.Error:
+        app.logger.exception("Errore durante la modifica dello studente")
+        return redirect(url_for('dashboard'))
+
+    if not modificato:
+        return render_template(
+            'dashboard.html',
+            dati={'persone': DB_tool.visualizza_persone(), 'len': 0},
+            ruolo=session.get('ruolo'),
+            errore=messaggio,
+        ), 400
+    return redirect(url_for('dashboard'))
+
+
+@app.route('/studenti/<int:persona_id>/elimina', methods=['POST'])
+@login_check
+@gestore_check
+def elimina_persona(persona_id):
+    try:
+        DB_tool.elimina_persona(persona_id)
+    except mysql.connector.Error:
+        app.logger.exception("Errore durante l'eliminazione dello studente")
+    return redirect(url_for('dashboard'))
+
+
+@app.route('/utenti')
+@login_check
+@gestore_check
+def utenti():
+    try:
+        elenco = DB_tool.visualizza_utenti_base()
+    except mysql.connector.Error:
+        app.logger.exception("Errore durante la lettura degli utenti")
+        elenco = []
+    return render_template(
+        'utenti.html',
+        utenti=elenco,
+        ruolo=session.get('ruolo'),
+    )
+
+
+@app.route('/utenti/<int:utente_id>/modifica', methods=['POST'])
+@login_check
+@gestore_check
+def modifica_utente(utente_id):
+    ruolo_richiesto = request.form.get('ruolo', 'base').strip().lower()
+    if session.get('ruolo') == 'gestore':
+        utenti_base = DB_tool.visualizza_utenti_base()
+        if not any(utente['ID'] == utente_id for utente in utenti_base):
+            return "Un gestore può modificare soltanto utenti base.", 403
+        ruolo_richiesto = 'base'
+
+    try:
+        modificato = DB_tool.modifica_utente(
+            utente_id,
+            request.form.get('nome', ''),
+            request.form.get('cognome', ''),
+            request.form.get('email', ''),
+            ruolo_richiesto,
+            request.form.get('attivo') == '1',
+            request.form.get('password') or None,
+        )
+    except mysql.connector.Error:
+        app.logger.exception("Errore durante la modifica dell'utente")
+        return redirect(url_for('utenti'))
+
+    return redirect(url_for('utenti'))
+
+
+@app.route('/utenti/<int:utente_id>/elimina', methods=['POST'])
+@login_check
+@gestore_check
+def elimina_utente(utente_id):
+    try:
+        if session.get('ruolo') == 'gestore':
+            utenti = DB_tool.visualizza_utenti_base()
+            if not any(utente['ID'] == utente_id for utente in utenti):
+                return "Un gestore può eliminare soltanto utenti base.", 403
+        DB_tool.elimina_utente(utente_id)
+    except mysql.connector.Error:
+        app.logger.exception("Errore durante l'eliminazione dell'utente")
+    return redirect(url_for('utenti'))
 
 
 @app.route('/logout', methods=['POST', 'GET'])
@@ -312,4 +486,4 @@ def logout():
 
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', debug=os.getenv('FLASK_DEBUG', '').lower() == 'true')
+    app.run(host='0.0.0.0', debug=True)

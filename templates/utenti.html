@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestione utenti</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body>
+<header class="navbar">
+    <a href="{{ url_for('dashboard') }}" class="logo">Gestione utenti</a>
+    <nav class="nav-menu">
+        <form action="{{ url_for('dashboard') }}"><button>Dashboard</button></form>
+        <form action="{{ url_for('logout') }}" method="post"><button>Logout</button></form>
+    </nav>
+</header>
+<main class="dashboard">
+    <section class="panel">
+        <h1>Utenti registrati</h1>
+        <table>
+            <thead><tr><th>Nome</th><th>Cognome</th><th>Email</th><th>Ruolo</th><th>Attivo</th><th>Azioni</th></tr></thead>
+            <tbody>
+            {% for utente in utenti %}
+            <tr>
+                <td>{{ utente['nome'] }}</td><td>{{ utente['cognome'] }}</td><td>{{ utente['email'] }}</td>
+                <td>{{ utente['ruolo'] }}</td><td>{{ 'Sì' if utente['attivo'] else 'No' }}</td>
+                <td>
+                    {% if ruolo == 'gestore' or utente['ruolo'] == 'base' %}
+                    <form action="{{ url_for('elimina_utente', utente_id=utente['ID']) }}" method="post" onsubmit="return confirm('Eliminare questo utente?');">
+                        <button type="submit">Elimina</button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </section>
+</main>
+</body>
+</html>

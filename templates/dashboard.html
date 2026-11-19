@@ -1,20 +1,22 @@
-
 <!DOCTYPE html>
 <html lang="it">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard Persone</title>
+    <title>Dashboard Voti</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css')}}">
 </head>
 <body>
     
     <header class="navbar">
-        <a href="#" class="logo">Dashboard persone</a>
+        <a href="#" class="logo">Dashboard voti</a>
         
         <nav class="nav-menu">
             <form action='/dashboard'><button>Home</button></form>
+            {% if ruolo == 'gestore' %}
             <form action='/modulo'><button>Nuova persona</button></form>
+            <form action='/utenti'><button>Gestisci utenti</button></form>
+            {% endif %}
             <form action='/logout' method='POST'>
                 <button class="btn-primary">Logout</button>
             </form>
@@ -28,89 +30,106 @@
 
             <header class="topbar">
                 <div>
-                    <p class="breadcrumb">Gestione / Anagrafica</p>
-                    <h1>Dashboard persone</h1>
+                    <p class="breadcrumb">Gestione / Voti</p>
+                    <h1>Dashboard voti</h1>
                     <p class="subtitle">
-                        Visualizza e gestisci le persone registrate.
+                        Visualizza i tuoi voti..
                     </p>
                 </div>
             </header>
 
-            <!-- Filtri -->
-            <section class="panel" id="persone">
+            {% if ruolo == 'base' or ruolo == 'gestore' %}
+            <section class="panel" id="voti">
                 <div class="panel-header">
                     <div>
-                        <h2>Elenco persone</h2>
-                        <p>Consulta e filtra i dati anagrafici.</p>
+                        <h2>Elenco voti</h2>
+                        <p>Visualizza i voti registrati dagli studenti.</p>
                     </div>
                 </div>
 
-                <form class="filters" action="dashboard" method="get">
-                    <div class="field search-field">
-                        <label for="nome">Cerca per nome</label>
-                        <input
-                            type="search"
-                            id="nome"
-                            name="nome"
-                            placeholder="Es. Mario Rossi">
-                    </div>
-
+                <!-- Filtri Voti -->
+                <form class="filters" action="{{ url_for('dashboard') }}" method="get">
+                    {% if ruolo == 'gestore' %}
                     <div class="field">
-                        <label for="sesso">Sesso</label>
-                        <select id="sesso" name="sesso">
-                            <option value="">Tutti</option>
-                            <option value="maschio">Maschio</option>
-                            <option value="femmina">Femmina</option>
-                            <option value="altro">Altro</option>
+                        <label for="v-studente">Studente</label>
+                        <input type="search" id="v-studente" name="v_studente" value="{{ filtri_voti.studente }}" placeholder="Nome studente">
+                    </div>
+                    {% endif %}
+                    <div class="field">
+                        <label for="v-materia">Materia</label>
+                        <input type="search" id="v-materia" name="v_materia" value="{{ filtri_voti.materia }}" placeholder="Materia">
+                    </div>
+                    <div class="field">
+                        <label for="v-tipologia">Tipologia</label>
+                        <select id="v-tipologia" name="v_tipologia">
+                            <option value="" {% if not filtri_voti.tipologia %}selected{% endif %}>Tutte</option>
+                            <option value="scritto" {% if filtri_voti.tipologia == 'scritto' %}selected{% endif %}>Scritto</option>
+                            <option value="pratico" {% if filtri_voti.tipologia == 'pratico' %}selected{% endif %}>Pratico</option>
+                            <option value="orale" {% if filtri_voti.tipologia == 'orale' %}selected{% endif %}>Orale</option>
                         </select>
                     </div>
-
                     <div class="field">
-                        <label for="data-da">Nato/a dal</label>
-                        <input type="date" id="data-da" name="data_da">
+                        <label for="v-periodo">Periodo</label>
+                        <select id="v-periodo" name="v_periodo">
+                            <option value="" {% if not filtri_voti.periodo %}selected{% endif %}>Tutti</option>
+                            <option value="trimestre" {% if filtri_voti.periodo == 'trimestre' %}selected{% endif %}>Trimestre</option>
+                            <option value="pentamestre" {% if filtri_voti.periodo == 'pentamestre' %}selected{% endif %}>Pentamestre</option>
+                        </select>
                     </div>
-
                     <div class="field">
-                        <label for="data-a">Nato/a al</label>
-                        <input type="date" id="data-a" name="data_a">
+                        <label for="v-anno">Anno scolastico</label>
+                        <input type="text" id="v-anno" name="v_anno" value="{{ filtri_voti.anno }}" placeholder="Es. 2025/2026">
                     </div>
-
-                    <button class="btn-primary filter-btn" type="submit">
-                        Filtra
-                    </button>
-
-                    <a href="{{ url_for('dashboard') }}" class="btn-secondary">
-                        Reset
-                    </a>
+                    <div class="field">
+                        <label for="v-data-da">Dal</label>
+                        <input type="date" id="v-data-da" name="v_data_da" value="{{ filtri_voti.data_da }}">
+                    </div>
+                    <div class="field">
+                        <label for="v-data-a">Al</label>
+                        <input type="date" id="v-data-a" name="v_data_a" value="{{ filtri_voti.data_a }}">
+                    </div>
+                    <button class="btn-primary filter-btn" type="submit">Filtra voti</button>
+                    <a href="{{ url_for('dashboard') }}#voti" class="btn-secondary">Reset voti</a>
                 </form>
 
-                <!-- Tabella -->
                 <div class="table-wrapper">
                     <table>
                         <thead>
                             <tr>
-                                <th>Nome e cognome</th>
-                                <th>Data di nascita</th>
-                                <th>Sesso</th>
+                                <th>Studente</th>
+                                <th>Materia</th>
+                                <th>Voto</th>
+                                <th>Tipologia</th>
+                                <th>Peso</th>
+                                <th>Periodo</th>
+                                <th>Anno scolastico</th>
+                                <th>Data</th>
+                                <th>Descrizione</th>
                             </tr>
                         </thead>
-
                         <tbody>
-                            {% for persona in dati['persone'] %}
+                            {% for voto in dati['voti'] %}
                             <tr>
-                                <td><strong>{{persona['Nome']}}</strong></td>
-                                <td>{{persona['Data_nascita']}}</td>
-                                <td>{{persona['Sesso']}}</td>
+                                <td><strong>{{ voto['studente'] }}</strong></td>
+                                <td>{{ voto['materia'] }}</td>
+                                <td>{{ voto['voto'] }}</td>
+                                <td>{{ voto['tipologia'] }}</td>
+                                <td>{{ voto['peso'] }}</td>
+                                <td>{{ voto['periodo'] }}</td>
+                                <td>{{ voto['anno_scolastico'] }}</td>
+                                <td>{{ voto['data_voto'] }}</td>
+                                <td>{{ voto['descrizione'] or '' }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="9">Nessun voto disponibile.</td>
                             </tr>
                             {% endfor %}
                         </tbody>
                     </table>
                 </div>
-
-                <div class="table-footer">
-                    <span>Visualizzate {% if dati['len'] %}{{dati['len']}}{% else %}0{% endif %} persone</span>
-                </div>
             </section>
+            {% endif %}
 
             <footer class="footer">
                 PeopleManager · Dashboard anagrafica

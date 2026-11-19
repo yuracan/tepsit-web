@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crea gestore</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+</head>
+<body>
+<main>
+    <h1>Crea account gestore</h1>
+    {% if errore %}<p style="color:red">{{ errore }}</p>{% endif %}
+    <form action="{{ url_for('crea_gestore') }}" method="post">
+        <label>Nome <input name="nome" required></label><br><br>
+        <label>Cognome <input name="cognome" required></label><br><br>
+        <label>Email <input type="email" name="email" required></label><br><br>
+        <label>Password <input type="password" name="password" minlength="8" required></label><br><br>
+        <button type="submit">Crea gestore</button>
+    </form>
+    <p><a href="{{ url_for('utenti') }}">Torna agli utenti</a></p>
+</main>
+</body>
+</html>
