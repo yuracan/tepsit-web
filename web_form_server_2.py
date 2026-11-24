@@ -6,6 +6,7 @@ import re
 import smtplib
 import ssl
 import hmac
+from datetime import date
 
 from flask import Flask, redirect, render_template, request, session, url_for
 import mysql.connector
@@ -102,6 +103,69 @@ def gestore_check(f):
     return check
 
 
+def anno_scolastico_corrente():
+    oggi = date.today()
+    if oggi.month >= 9:
+        return f"{oggi.year}/{oggi.year + 1}"
+    return f"{oggi.year - 1}/{oggi.year}"
+
+
+def _token_invito(nome, cognome, email, classe, anno_scolastico, cod_classe):
+    serializer = URLSafeTimedSerializer(app.secret_key, salt="invito-registrazione")
+    return serializer.dumps({
+        "nome": nome,
+        "cognome": cognome,
+        "email": email,
+        "classe": classe,
+        "anno_scolastico": anno_scolastico,
+        "cod_classe": cod_classe,
+    })
+
+
+def _invia_invito_registrazione(nome, cognome, email, classe, anno_scolastico, cod_classe):
+    smtp_host = os.getenv("SMTP_HOST", "").strip()
+    smtp_user = os.getenv("SMTP_USER", "").strip()
+    smtp_password = os.getenv("SMTP_PASSWORD", "").strip()
+    mittente = (os.getenv("SMTP_FROM") or smtp_user).strip()
+    porta = int(os.getenv("SMTP_PORT", "587"))
+    timeout = int(os.getenv("SMTP_TIMEOUT", "15"))
+    usa_ssl = os.getenv("SMTP_USE_SSL", "false").lower() == "true"
+    usa_starttls = os.getenv("SMTP_STARTTLS", "true").lower() == "true"
+
+    if not smtp_host or not mittente:
+        raise RuntimeError("Configurazione SMTP incompleta nel file .env")
+    if smtp_user and not smtp_password:
+        raise RuntimeError("SMTP_PASSWORD non configurata nel file .env")
+
+    token = _token_invito(nome, cognome, email, classe, anno_scolastico, cod_classe)
+    link = url_for("completa_registrazione_invito", token=token, _external=True)
+    messaggio = EmailMessage()
+    messaggio["Subject"] = "Completa la tua registrazione"
+    messaggio["From"] = mittente
+    messaggio["To"] = email
+    messaggio.set_content(
+        f"Ciao {nome} {cognome},\n\n"
+        f"sei stato invitato alla classe {classe} - {anno_scolastico}. "
+        "Per completare la registrazione e scegliere la password apri questo link entro una settimana:\n"
+        f"{link}\n\n"
+        "Se non hai richiesto questa registrazione, ignora questa email."
+    )
+
+    contesto_ssl = ssl.create_default_context()
+    if usa_ssl:
+        with smtplib.SMTP_SSL(smtp_host, porta, timeout=timeout, context=contesto_ssl) as server:
+            if smtp_user:
+                server.login(smtp_user, smtp_password)
+            server.send_message(messaggio)
+    else:
+        with smtplib.SMTP(smtp_host, porta, timeout=timeout) as server:
+            if usa_starttls:
+                server.starttls(context=contesto_ssl)
+            if smtp_user:
+                server.login(smtp_user, smtp_password)
+            server.send_message(messaggio)
+
+
 @app.route('/')
 def root():
     return redirect(url_for('login'))
@@ -139,72 +203,48 @@ def login():
 
 @app.route('/registrazione', methods=['GET', 'POST'])
 def registrazione():
+    anno_corrente = anno_scolastico_corrente()
     if request.method == 'POST':
         nome = request.form.get('nome', '').strip()
         cognome = request.form.get('cognome', '').strip()
         email = request.form.get('email', '').strip().lower()
         password = request.form.get('password', '')
         conferma_password = request.form.get('conferma_password', '')
-        codice_gestore = request.form.get('codice_gestore', '').strip()
-        codice_configurato = os.getenv('CODICE_GESTORE', '').strip()
+        codice_professore = request.form.get('codice_professore', '').strip()
+        codice_configurato = (
+            os.getenv('CODICE_PROFESSORE') or os.getenv('CODICE_GESTORE') or ''
+        ).strip()
 
         email_valida = re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)
         if not nome or not cognome or not email_valida:
-            return render_template(
-                'registrazione.html',
-                errore="Inserisci nome, cognome ed un indirizzo email valido.",
-            ), 400
+            return render_template('registrazione.html', errore="Inserisci nome, cognome ed un indirizzo email valido."), 400
         if len(password) < 8 or len(password) > 128:
-            return render_template(
-                'registrazione.html',
-                errore="La password deve contenere tra 8 e 128 caratteri.",
-            ), 400
+            return render_template('registrazione.html', errore="La password deve contenere tra 8 e 128 caratteri."), 400
         if password != conferma_password:
-            return render_template(
-                'registrazione.html', errore="Le password non coincidono."
-            ), 400
+            return render_template('registrazione.html', errore="Le password non coincidono."), 400
+        if not codice_configurato:
+            return render_template('registrazione.html', errore="La registrazione dei professori non è configurata."), 503
+        if not codice_professore:
+            return render_template('registrazione.html', errore="Inserisci il codice segreto professore."), 400
+        if not hmac.compare_digest(codice_professore, codice_configurato):
+            return render_template('registrazione.html', errore="Codice segreto professore non valido."), 400
 
         try:
-            if codice_gestore:
-                if not codice_configurato:
-                    return render_template(
-                        'registrazione.html',
-                        errore="La registrazione come gestore non è configurata.",
-                    ), 503
-                if not hmac.compare_digest(codice_gestore, codice_configurato):
-                    return render_template(
-                        'registrazione.html',
-                        errore="Codice segreto gestore non valido.",
-                    ), 400
-                ruolo_registrazione = 'gestore'
-            else:
-                ruolo_registrazione = 'base'
-
-            creato = DB_tool.crea_utente(nome, cognome, email, password, ruolo=ruolo_registrazione)
-            utente = {"nome": nome}
+            creato = DB_tool.crea_utente(
+                nome, cognome, email, password,
+                ruolo='gestore',
+            )
             if not creato:
                 utente = DB_tool.utente_in_attesa(email)
                 if not utente:
-                    return render_template(
-                        'registrazione.html',
-                        errore="Esiste già un account attivo con questa email. Effettua il login.",
-                    ), 400
+                    return render_template('registrazione.html', errore="Esiste già un account attivo con questa email. Effettua il login."), 400
         except mysql.connector.Error:
-            app.logger.exception("Errore durante la registrazione")
-            return render_template(
-                'registrazione.html',
-                errore="Servizio temporaneamente non disponibile.",
-            ), 503
+            app.logger.exception("Errore durante la registrazione del professore")
+            return render_template('registrazione.html', errore="Servizio temporaneamente non disponibile."), 503
 
-        if not _invia_conferma_account(email, utente["nome"]):
-            return render_template(
-                'registrazione.html',
-                messaggio="Account creato ma email non inviata. Puoi richiedere un nuovo link.",
-            ), 503
-        return render_template(
-            'registrazione.html',
-            messaggio="Registrazione completata. Controlla la tua email per attivare l'account.",
-        )
+        if not _invia_conferma_account(email, nome):
+            return render_template('registrazione.html', messaggio="Account creato ma email non inviata. Puoi richiedere un nuovo link."), 503
+        return render_template('registrazione.html', messaggio="Registrazione professore completata. Controlla la tua email per attivare l'account.")
 
     return render_template('registrazione.html')
 
@@ -339,7 +379,18 @@ def dashboard():
 @login_check
 @gestore_check
 def form():
-    return render_template('modulo.html', ruolo=session.get('ruolo'))
+    anno_corrente = anno_scolastico_corrente()
+    try:
+        classi = DB_tool.visualizza_classi(anno_corrente)
+    except mysql.connector.Error:
+        app.logger.exception("Errore durante la lettura delle classi")
+        classi = []
+    return render_template(
+        'modulo.html',
+        ruolo=session.get('ruolo'),
+        classi=classi,
+        anno_scolastico=anno_corrente,
+    )
 
 
 @app.route('/informativa')
@@ -352,34 +403,133 @@ def info():
 @login_check
 @gestore_check
 def data():
-    nome = request.form.get('nome', '')
-    data_nascita = request.form.get('data', '')
-    sesso = request.form.get('sesso', '')
-    cod_classe = request.form.get('cod_classe', '')
+    nome = request.form.get('nome', '').strip()
+    cognome = request.form.get('cognome', '').strip()
+    email = request.form.get('email', '').strip().lower()
+    classe = request.form.get('classe', '').strip()
+    anno_scolastico = request.form.get('anno_scolastico', '').strip()
 
-    try:
-        inserito, messaggio = DB_tool.inserisci_persona(
-            nome,
-            data_nascita,
-            sesso,
-            cod_classe,
-        )
-    except (mysql.connector.Error, RuntimeError):
-        app.logger.exception("Errore durante l'inserimento dello studente")
+    email_valida = re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)
+    if not nome or not cognome or not email_valida:
         return render_template(
             'modulo.html',
-            errore="Impossibile inserire lo studente. Controlla i dati e riprova.",
+            errore="Inserisci nome, cognome ed un indirizzo email valido.",
+            ruolo=session.get('ruolo'),
+            classi=DB_tool.visualizza_classi(anno_scolastico or anno_scolastico_corrente()),
+            anno_scolastico=anno_scolastico or anno_scolastico_corrente(),
+        ), 400
+
+    if not anno_scolastico:
+        anno_scolastico = anno_scolastico_corrente()
+
+    try:
+        classe_trovata = DB_tool.risolvi_classe(classe, anno_scolastico)
+    except mysql.connector.Error:
+        app.logger.exception("Errore durante la verifica della classe")
+        return render_template(
+            'modulo.html',
+            errore="Servizio temporaneamente non disponibile.",
+            ruolo=session.get('ruolo'),
+            classi=DB_tool.visualizza_classi(anno_scolastico),
+            anno_scolastico=anno_scolastico,
         ), 503
 
-    if not inserito:
-        return render_template('modulo.html', errore=messaggio), 400
+    if not classe_trovata:
+        return render_template(
+            'modulo.html',
+            errore="Classe non trovata nell'anno scolastico selezionato.",
+            ruolo=session.get('ruolo'),
+            classi=DB_tool.visualizza_classi(anno_scolastico),
+            anno_scolastico=anno_scolastico,
+        ), 400
 
-    session['riepilogo'] = {
-        'nome': nome,
-        'data': data_nascita,
-        'sesso': sesso,
-    }
-    return redirect(url_for('dashboard'))
+    try:
+        _invia_invito_registrazione(
+            nome,
+            cognome,
+            email,
+            classe_trovata['classe'],
+            classe_trovata['anno_scolastico'],
+            classe_trovata['ID'],
+        )
+    except (OSError, RuntimeError, smtplib.SMTPException, ValueError):
+        app.logger.exception("Invio invito registrazione non riuscito")
+        return render_template(
+            'modulo.html',
+            errore="Invito non inviato. Controlla la configurazione email e riprova.",
+            ruolo=session.get('ruolo'),
+            classi=DB_tool.visualizza_classi(anno_scolastico),
+            anno_scolastico=anno_scolastico,
+        ), 503
+
+    return render_template(
+        'modulo.html',
+        messaggio=f"Invito inviato a {email}. Classe {classe_trovata['classe']} - {anno_scolastico}. Il link sarà valido per una settimana.",
+        ruolo=session.get('ruolo'),
+        classi=DB_tool.visualizza_classi(anno_scolastico),
+        anno_scolastico=anno_scolastico,
+    )
+
+
+@app.route('/completa-registrazione/<token>', methods=['GET', 'POST'])
+def completa_registrazione_invito(token):
+    serializer = URLSafeTimedSerializer(app.secret_key, salt="invito-registrazione")
+    try:
+        dati = serializer.loads(token, max_age=7 * 24 * 60 * 60)
+    except SignatureExpired:
+        return render_template(
+            'conferma_email.html',
+            messaggio="Il link è scaduto. Chiedi al gestore di inviarti un nuovo invito.",
+            scaduto=True,
+        ), 400
+    except BadSignature:
+        return render_template(
+            'conferma_email.html',
+            messaggio="Il link di invito non è valido.",
+        ), 400
+
+    if request.method == 'POST':
+        password = request.form.get('password', '')
+        conferma_password = request.form.get('conferma_password', '')
+        data_nascita = request.form.get('data_nascita', '').strip()
+        sesso = request.form.get('sesso', '').strip()
+
+        try:
+            date.fromisoformat(data_nascita)
+        except (TypeError, ValueError):
+            return render_template('completa_registrazione.html', dati=dati, errore="Inserisci una data di nascita valida."), 400
+        if sesso not in {'maschio', 'femmina', 'altro'}:
+            return render_template('completa_registrazione.html', dati=dati, errore="Seleziona il sesso."), 400
+        if len(password) < 8 or len(password) > 128:
+            return render_template('completa_registrazione.html', dati=dati, errore="La password deve contenere tra 8 e 128 caratteri."), 400
+        if password != conferma_password:
+            return render_template('completa_registrazione.html', dati=dati, errore="Le password non coincidono."), 400
+
+        try:
+            creato = DB_tool.completa_registrazione(
+                dati["nome"], dati["cognome"], dati["email"], password,
+                data_nascita, sesso, dati["cod_classe"],
+            )
+        except mysql.connector.Error:
+            app.logger.exception("Errore durante il completamento dell'invito")
+            return render_template(
+                'completa_registrazione.html',
+                dati=dati,
+                errore="Servizio temporaneamente non disponibile.",
+            ), 503
+
+        if not creato:
+            return render_template(
+                'conferma_email.html',
+                messaggio="Esiste già un account attivo con questa email.",
+            ), 400
+        return render_template(
+            'conferma_email.html',
+            messaggio="Registrazione completata. Ora puoi accedere.",
+            confermato=True,
+        )
+
+    return render_template('completa_registrazione.html', dati=dati)
 
 
 @app.route('/studenti/<int:persona_id>/modifica', methods=['POST'])

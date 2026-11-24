@@ -170,24 +170,40 @@ def cerca_persone(nome=None, sesso=None, data_da=None, data_a=None):
         conn.close()
 
 
-def crea_utente(nome, cognome, email, password, ruolo="base"):
+def crea_utente(nome, cognome, email, password, ruolo="base", data_nascita=None, sesso=None, cod_classe=None):
     if ruolo not in {"gestore", "base"} or not password:
         return False
 
     password_hash = generate_password_hash(password, method="scrypt")
     conn = connetti_database()
     cursor = conn.cursor()
-    query = """
-        INSERT INTO Utenti (nome, cognome, email, password_hash, ruolo)
-        VALUES (%s, %s, %s, %s, %s)
-    """
     try:
-        cursor.execute(query, (nome, cognome, email, password_hash, ruolo))
+        if ruolo == "base":
+            if not data_nascita or not sesso or not cod_classe:
+                return False
+            sesso_db = {"maschio": "M", "femmina": "F", "altro": "Altro"}.get(sesso.lower(), sesso)
+            cursor.execute("SELECT ID FROM Studenti WHERE email=%s", (email.lower(),))
+            if cursor.fetchone():
+                return False
+            cursor.execute(
+                "INSERT INTO Studenti (nome, cognome, email, password_hash, attivo, data_nascita, sesso, cod_Classe) "
+                "VALUES (%s, %s, %s, %s, 0, %s, %s, %s)",
+                (nome, cognome, email.lower(), password_hash, data_nascita, sesso_db, cod_classe),
+            )
+        else:
+            cursor.execute("SELECT ID FROM Professori WHERE email=%s", (email.lower(),))
+            if cursor.fetchone():
+                return False
+            cursor.execute(
+                "INSERT INTO Professori (nome, cognome, email, password_hash, attivo) "
+                "VALUES (%s, %s, %s, %s, 0)",
+                (nome, cognome, email.lower(), password_hash),
+            )
         conn.commit()
         return True
     except mysql.connector.Error:
         conn.rollback()
-        return False
+        raise
     finally:
         cursor.close()
         conn.close()
@@ -198,10 +214,16 @@ def utente_in_attesa(email):
     cursor = conn.cursor()
     try:
         cursor.execute(
-            "SELECT nome, cognome FROM Utenti WHERE email = %s AND attivo = 0",
-            (email,),
+            "SELECT nome, cognome FROM Studenti WHERE email=%s AND attivo=0",
+            (email.lower(),),
         )
         utente = cursor.fetchone()
+        if not utente:
+            cursor.execute(
+                "SELECT nome, cognome FROM Professori WHERE email=%s AND attivo=0",
+                (email.lower(),),
+            )
+            utente = cursor.fetchone()
         if not utente:
             return None
         return {"nome": utente[0], "cognome": utente[1]}
@@ -214,10 +236,12 @@ def attiva_utente(email):
     conn = connetti_database()
     cursor = conn.cursor()
     try:
-        cursor.execute(
-            "UPDATE Utenti SET attivo = 1 WHERE email = %s AND attivo = 0",
-            (email,),
-        )
+        cursor.execute("UPDATE Studenti SET attivo=1 WHERE email=%s AND attivo=0", (email.lower(),))
+        if cursor.rowcount == 1:
+            conn.commit()
+            return True
+
+        cursor.execute("UPDATE Professori SET attivo=1 WHERE email=%s AND attivo=0", (email.lower(),))
         conn.commit()
         return cursor.rowcount == 1
     except mysql.connector.Error:
@@ -233,30 +257,30 @@ def autentica_utente(email, password):
     cursor = conn.cursor()
     try:
         cursor.execute(
-            "SELECT ID, nome, cognome, email, password_hash, ruolo, attivo "
-            "FROM Utenti WHERE email = %s",
-            (email,),
+            "SELECT ID, nome, cognome, email, password_hash, attivo "
+            "FROM Studenti WHERE email=%s",
+            (email.lower(),),
         )
         utente = cursor.fetchone()
+        ruolo = "base"
 
-        if not utente or not utente[6]:
+        if not utente:
+            cursor.execute(
+                "SELECT ID, nome, cognome, email, password_hash, attivo "
+                "FROM Professori WHERE email=%s",
+                (email.lower(),),
+            )
+            utente = cursor.fetchone()
+            ruolo = "gestore"
+
+        if not utente or not utente[5]:
             return None
 
         password_archiviata = utente[4]
-        metodi_hash = ("scrypt:", "pbkdf2:", "argon2:")
-
-        if password_archiviata.startswith(metodi_hash):
+        if password_archiviata.startswith(("scrypt:", "pbkdf2:", "argon2:")):
             password_corretta = check_password_hash(password_archiviata, password)
         else:
-            # Migrazione retroattiva: converte una vecchia password in chiaro.
             password_corretta = hmac.compare_digest(password_archiviata, password)
-            if password_corretta:
-                nuovo_hash = generate_password_hash(password, method="scrypt")
-                cursor.execute(
-                    "UPDATE Utenti SET password_hash = %s WHERE ID = %s",
-                    (nuovo_hash, utente[0]),
-                )
-                conn.commit()
 
         if not password_corretta:
             return None
@@ -266,7 +290,7 @@ def autentica_utente(email, password):
             "nome": utente[1],
             "cognome": utente[2],
             "email": utente[3],
-            "ruolo": utente[5],
+            "ruolo": ruolo,
         }
     except mysql.connector.Error:
         conn.rollback()
@@ -333,11 +357,9 @@ def visualizza_utenti():
     conn = connetti_database()
     cursor = conn.cursor()
     try:
-        return esegui_select(
-            cursor,
-            "SELECT ID, nome, cognome, email, ruolo, attivo FROM Utenti "
-            "ORDER BY ruolo, cognome, nome",
-        )
+        studenti = esegui_select(cursor, "SELECT ID, nome, cognome, email, 'base' AS ruolo, attivo FROM Studenti ORDER BY cognome, nome")
+        professori = esegui_select(cursor, "SELECT ID, nome, cognome, email, 'gestore' AS ruolo, attivo FROM Professori ORDER BY cognome, nome")
+        return studenti + professori
     finally:
         cursor.close()
         conn.close()
@@ -349,8 +371,8 @@ def visualizza_utenti_base():
     try:
         return esegui_select(
             cursor,
-            "SELECT ID, nome, cognome, email, ruolo, attivo FROM Utenti "
-            "WHERE ruolo='base' ORDER BY cognome, nome",
+            "SELECT ID, nome, cognome, email, 'base' AS ruolo, attivo "
+            "FROM Studenti ORDER BY cognome, nome",
         )
     finally:
         cursor.close()
@@ -361,23 +383,23 @@ def modifica_utente(utente_id, nome, cognome, email, ruolo, attivo=True, passwor
     utente_id = int(utente_id)
     ruolo = ruolo.strip().lower()
     attivo = 1 if attivo else 0
-
     if ruolo not in {"base", "gestore"}:
         return False
 
     conn = connetti_database()
     cursor = conn.cursor()
     try:
+        tabella = "Studenti" if ruolo == "base" else "Professori"
         if password:
             password_hash = generate_password_hash(password, method="scrypt")
             cursor.execute(
-                "UPDATE Utenti SET nome=%s, cognome=%s, email=%s, ruolo=%s, attivo=%s, password_hash=%s WHERE ID=%s",
-                (nome.strip(), cognome.strip(), email.strip().lower(), ruolo, attivo, password_hash, utente_id),
+                f"UPDATE {tabella} SET nome=%s, cognome=%s, email=%s, attivo=%s, password_hash=%s WHERE ID=%s",
+                (nome.strip(), cognome.strip(), email.strip().lower(), attivo, password_hash, utente_id),
             )
         else:
             cursor.execute(
-                "UPDATE Utenti SET nome=%s, cognome=%s, email=%s, ruolo=%s, attivo=%s WHERE ID=%s",
-                (nome.strip(), cognome.strip(), email.strip().lower(), ruolo, attivo, utente_id),
+                f"UPDATE {tabella} SET nome=%s, cognome=%s, email=%s, attivo=%s WHERE ID=%s",
+                (nome.strip(), cognome.strip(), email.strip().lower(), attivo, utente_id),
             )
         conn.commit()
         return cursor.rowcount == 1
@@ -393,7 +415,9 @@ def elimina_utente(utente_id):
     conn = connetti_database()
     cursor = conn.cursor()
     try:
-        cursor.execute("DELETE FROM Utenti WHERE ID=%s", (int(utente_id),))
+        cursor.execute("DELETE FROM Studenti WHERE ID=%s", (int(utente_id),))
+        if cursor.rowcount == 0:
+            cursor.execute("DELETE FROM Professori WHERE ID=%s", (int(utente_id),))
         conn.commit()
         return cursor.rowcount == 1
     except mysql.connector.Error:
@@ -470,6 +494,91 @@ def visualizza_voti(studente=None, materia=None, tipologia=None, periodo=None,
             query += " WHERE " + " AND ".join(condizioni)
         query += " ORDER BY v.anno_scolastico DESC, v.data_voto DESC, s.cognome, s.nome"
         return esegui_select(cursor, query, tuple(parametri))
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def completa_registrazione(nome, cognome, email, password, data_nascita, sesso, cod_classe):
+    if not nome or not cognome or not email or not password or not data_nascita or not sesso or not cod_classe:
+        return False
+
+    password_hash = generate_password_hash(password, method="scrypt")
+    sesso_db = {"maschio": "M", "femmina": "F", "altro": "Altro"}.get(str(sesso).lower(), sesso)
+    conn = connetti_database()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT ID, attivo FROM Studenti WHERE email=%s", (email.lower(),))
+        studente = cursor.fetchone()
+
+        if studente:
+            if studente[1]:
+                return False
+            cursor.execute(
+                "UPDATE Studenti SET nome=%s, cognome=%s, password_hash=%s, attivo=1, "
+                "data_nascita=%s, sesso=%s, cod_Classe=%s WHERE ID=%s",
+                (nome, cognome, password_hash, data_nascita, sesso_db, cod_classe, studente[0]),
+            )
+        else:
+            cursor.execute(
+                "INSERT INTO Studenti "
+                "(nome, cognome, email, password_hash, attivo, data_nascita, sesso, cod_Classe) "
+                "VALUES (%s, %s, %s, %s, 1, %s, %s, %s)",
+                (nome, cognome, email.lower(), password_hash, data_nascita, sesso_db, cod_classe),
+            )
+
+        conn.commit()
+        return True
+    except mysql.connector.Error:
+        conn.rollback()
+        raise
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def visualizza_classi(anno_scolastico=None):
+    conn = connetti_database()
+    cursor = conn.cursor()
+    try:
+        if anno_scolastico:
+            cursor.execute(
+                "SELECT ID, classe, anno_scolastico FROM classi "
+                "WHERE anno_scolastico=%s ORDER BY classe",
+                (anno_scolastico,),
+            )
+        else:
+            cursor.execute(
+                "SELECT ID, classe, anno_scolastico FROM classi "
+                "ORDER BY anno_scolastico DESC, classe"
+            )
+        return [
+            {"ID": riga[0], "classe": riga[1], "anno_scolastico": riga[2]}
+            for riga in cursor.fetchall()
+        ]
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def risolvi_classe(nome_classe, anno_scolastico):
+    nome_classe = (nome_classe or "").strip()
+    anno_scolastico = (anno_scolastico or "").strip()
+    if not nome_classe or not anno_scolastico:
+        return None
+
+    conn = connetti_database()
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "SELECT ID, classe, anno_scolastico FROM classi "
+            "WHERE LOWER(classe)=LOWER(%s) AND anno_scolastico=%s",
+            (nome_classe, anno_scolastico),
+        )
+        riga = cursor.fetchone()
+        if not riga:
+            return None
+        return {"ID": riga[0], "classe": riga[1], "anno_scolastico": riga[2]}
     finally:
         cursor.close()
         conn.close()

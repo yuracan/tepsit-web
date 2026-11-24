@@ -53,7 +53,7 @@ tepsit-web/
 1. Entrare nella cartella del progetto:
 
 ```bash
-cd tepsit-web-1
+cd tepsit-web
 ```
 
 2. Creare e attivare un ambiente virtuale:

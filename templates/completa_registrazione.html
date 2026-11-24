@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Completa registrazione</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+</head>
+<body>
+    <h1>Completa la registrazione</h1>
+
+    {% if errore %}
+        <p class="error">{{ errore }}</p>
+    {% endif %}
+
+    <p><strong>{{ dati.nome }} {{ dati.cognome }}</strong></p>
+    <p>Email: {{ dati.email }}</p>
+    <p>Classe: {{ dati.classe }} - {{ dati.anno_scolastico }}</p>
+
+    <form method="post">
+        <label for="data_nascita">Data di nascita:</label>
+        <input type="date" id="data_nascita" name="data_nascita" required>
+
+        <br><br>
+
+        <p>Sesso:</p>
+        <input type="radio" id="invito-maschio" name="sesso" value="maschio" required>
+        <label for="invito-maschio">Maschio</label>
+        <input type="radio" id="invito-femmina" name="sesso" value="femmina">
+        <label for="invito-femmina">Femmina</label>
+        <input type="radio" id="invito-altro" name="sesso" value="altro">
+        <label for="invito-altro">Altro</label>
+
+        <br><br>
+
+        <label for="password">Password (almeno 8 caratteri):</label>
+        <input type="password" id="password" name="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+
+        <br><br>
+
+        <label for="conferma_password">Conferma password:</label>
+        <input type="password" id="conferma_password" name="conferma_password" minlength="8" maxlength="128" autocomplete="new-password" required>
+
+        <br><br>
+
+        <button type="submit">Completa registrazione</button>
+    </form>
+
+    <p><a href="{{ url_for('login') }}">Vai al login</a></p>
+</body>
+</html>

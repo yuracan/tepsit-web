@@ -7,7 +7,7 @@
     <title>Registrazione</title>
 </head>
 <body>
-    <h1>Registrazione</h1>
+    <h1>Registrazione professore</h1>
 
     {% if errore %}
         <p class="error">{{ errore }}</p>
@@ -42,8 +42,8 @@
 
         <br><br>
 
-        <label for="codice_gestore">Codice gestore (facoltativo):</label>
-        <input type="password" id="codice_gestore" name="codice_gestore" autocomplete="off">
+        <label for="codice_professore">Codice segreto professore:</label>
+        <input type="password" id="codice_professore" name="codice_professore" autocomplete="off" required>
 
         <br><br>
 

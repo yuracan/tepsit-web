@@ -21,56 +21,64 @@
         </nav>
     </header>
     
-    <h1>Modulo</h1>
+    <h1>Invita una persona</h1>
 
     {% if errore %}
         <p style="color: red;">{{ errore }}</p>
     {% endif %}
 
-    <form action="submit" method="post">
+    {% if messaggio %}
+        <p style="color: green;">{{ messaggio }}</p>
+    {% endif %}
 
-        <!-- Campo di input testuale -->
-        <label for="nome">Nome e cognome:</label>
+    <form action="{{ url_for('data') }}" method="post">
+
+        <!-- Campo nome -->
+        <label for="nome">Nome:</label>
         <input type="text" id="nome" name="nome"
-               placeholder="Inserisci il tuo nome" required>
+               placeholder="Inserisci il nome" autocomplete="given-name" required>
 
         <br><br>
 
-        <!-- Campo data -->
-        <label for="data">Data di nascita:</label>
-        <input type="date" id="data" name="data" required>
+        <!-- Campo cognome -->
+        <label for="cognome">Cognome:</label>
+        <input type="text" id="cognome" name="cognome"
+               placeholder="Inserisci il cognome" autocomplete="family-name" required>
 
         <br><br>
 
-        <!-- Radio button -->
-        <p>Sesso:</p>
-
-        <input type="radio" id="maschio" name="sesso" value="maschio" required>
-        <label for="maschio">Maschio</label>
-
-        <input type="radio" id="femmina" name="sesso" value="femmina">
-        <label for="femmina">Femmina</label>
-
-        <input type="radio" id="altro" name="sesso" value="altro">
-        <label for="altro">Altro</label>
+        <!-- Campo email -->
+        <label for="email">Email:</label>
+        <input type="email" id="email" name="email"
+               placeholder="nome@esempio.it" autocomplete="email" required>
 
         <br><br>
 
         <!-- Campo classe -->
-        <label for="cod_classe">ID classe:</label>
-        <input type="number" id="cod_classe" name="cod_classe"
-               placeholder="Inserisci l'ID della classe" min="1" required>
+        <label for="anno_scolastico">Anno scolastico:</label>
+        <input type="text" id="anno_scolastico" name="anno_scolastico"
+               value="{{ anno_scolastico }}" placeholder="2026/2027" pattern="\d{4}/\d{4}" required>
 
         <br><br>
 
-        <!-- Checkbox -->
+        <label for="classe">Classe:</label>
+        <select id="classe" name="classe" required>
+            <option value="">Seleziona una classe</option>
+            {% for classe in classi %}
+            <option value="{{ classe.classe }}">{{ classe.classe }}</option>
+            {% endfor %}
+        </select>
+
+        <br><br>
+
+        <!-- Privacy -->
         <input type="checkbox" id="privacy" name="privacy" value="accettata" required>
         <label for="privacy">Accetto <a href="informativa">l'informativa sulla privacy</a></label>
 
         <br><br>
 
         <!-- Pulsante di invio -->
-        <button type="submit">Invia</button>
+        <button type="submit">Invia invito</button>
 
         <button type="reset">Cancella</button>
 
