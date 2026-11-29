@@ -58,7 +58,7 @@ INSERT INTO `classi` (`ID`, `classe`, `anno_scolastico`) VALUES
 CREATE TABLE `immaginistudenti` (
   `ID` int(11) NOT NULL,
   `cod_Studente` int(11) NOT NULL,
-  `immagine` mediumblob NOT NULL,
+  `immagine` longblob NOT NULL,
   `tipo_mime` varchar(50) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
