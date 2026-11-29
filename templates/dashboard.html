@@ -14,6 +14,7 @@
         <nav class="nav-menu">
             <form action='/dashboard'><button>Home</button></form>
             {% if ruolo == 'gestore' %}
+            <form action="{{ url_for('aggiungi_voto') }}" method="get"><button>Aggiungi voto</button></form>
             <form action='/modulo'><button>Invita persona</button></form>
             <form action='/utenti'><button>Gestisci utenti</button></form>
             {% endif %}
@@ -37,6 +38,14 @@
                     </p>
                 </div>
             </header>
+
+            {% with messaggi = get_flashed_messages(with_categories=true) %}
+                {% if messaggi %}
+                    {% for categoria, messaggio in messaggi %}
+                        <p class="{% if categoria == 'errore' %}errore{% else %}successo{% endif %}">{{ messaggio }}</p>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
 
             {% if ruolo == 'base' or ruolo == 'gestore' %}
             <section class="panel" id="voti">

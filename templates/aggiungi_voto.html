@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="{{ url_for('static', filename='modulo.css') }}">
+    <title>Aggiungi voto</title>
+</head>
+<body>
+    <header class="navbar">
+        <a href="{{ url_for('dashboard') }}" class="logo">Dashboard voti</a>
+
+        <nav class="nav-menu">
+            <form action="{{ url_for('dashboard') }}" method="get"><button>Home</button></form>
+            <form action="{{ url_for('aggiungi_voto') }}" method="get"><button>Aggiungi voto</button></form>
+            <form action="{{ url_for('logout') }}" method="post"><button class="btn-primary">Logout</button></form>
+        </nav>
+    </header>
+
+    <h1>Aggiungi un voto</h1>
+
+    {% with messaggi = get_flashed_messages(with_categories=true) %}
+        {% if messaggi %}
+            {% for categoria, messaggio in messaggi %}
+                <p style="text-align: center; color: {% if categoria == 'errore' %}red{% else %}green{% endif %};">{{ messaggio }}</p>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <form action="{{ url_for('aggiungi_voto') }}" method="post">
+        <label for="v-studente">Studente:</label>
+        <select id="v-studente" name="studente_id" required>
+            <option value="">Seleziona uno studente</option>
+            {% for studente in studenti %}
+            <option value="{{ studente['ID'] }}">{{ studente['cognome'] }} {{ studente['nome'] }} - {{ studente['classe'] }}</option>
+            {% endfor %}
+        </select>
+
+        <br><br>
+
+        <label for="v-materia">Materia:</label>
+        <select id="v-materia" name="materia_id" required>
+            <option value="">Seleziona una materia</option>
+            {% for materia in materie %}
+            <option value="{{ materia['ID'] }}">{{ materia['nome'] }}</option>
+            {% endfor %}
+        </select>
+
+        <br><br>
+
+        <label for="v-voto">Voto:</label>
+        <input type="number" id="v-voto" name="voto" min="0" max="10" step="0.25" placeholder="Inserisci il voto" required>
+
+        <br><br>
+
+        <label for="v-tipologia">Tipologia:</label>
+        <select id="v-tipologia" name="tipologia" required>
+            <option value="orale">Orale</option>
+            <option value="scritto">Scritto</option>
+            <option value="pratico">Pratico</option>
+        </select>
+
+        <br><br>
+
+        <label for="v-peso">Peso:</label>
+        <input type="number" id="v-peso" name="peso" min="0.01" step="0.25" value="1" required>
+
+        <br><br>
+
+        <label for="v-periodo">Periodo:</label>
+        <select id="v-periodo" name="periodo" required>
+            <option value="trimestre">Trimestre</option>
+            <option value="pentamestre">Pentamestre</option>
+        </select>
+
+        <br><br>
+
+        <label for="v-data">Data:</label>
+        <input type="date" id="v-data" name="data_voto" required>
+
+        <br><br>
+
+        <label for="v-descrizione">Descrizione:</label>
+        <input type="text" id="v-descrizione" name="descrizione" maxlength="255" placeholder="Descrizione del voto">
+
+        <br><br>
+
+        <p>Anno scolastico: {{ anno_scolastico_corrente }}</p>
+
+        <button type="submit">Salva voto</button>
+        <button type="reset">Cancella</button>
+    </form>
+</body>
+</html>

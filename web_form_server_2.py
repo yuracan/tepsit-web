@@ -8,7 +8,7 @@ import ssl
 import hmac
 from datetime import date
 
-from flask import Flask, redirect, render_template, request, session, url_for
+from flask import Flask, flash, redirect, render_template, request, session, url_for
 import mysql.connector
 from dotenv import load_dotenv
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
@@ -110,19 +110,21 @@ def anno_scolastico_corrente():
     return f"{oggi.year - 1}/{oggi.year}"
 
 
-def _token_invito(nome, cognome, email, classe, anno_scolastico, cod_classe):
+def _token_invito(nome, cognome, email, data_nascita, sesso, classe, anno_scolastico, cod_classe):
     serializer = URLSafeTimedSerializer(app.secret_key, salt="invito-registrazione")
     return serializer.dumps({
         "nome": nome,
         "cognome": cognome,
         "email": email,
+        "data_nascita": data_nascita,
+        "sesso": sesso,
         "classe": classe,
         "anno_scolastico": anno_scolastico,
         "cod_classe": cod_classe,
     })
 
 
-def _invia_invito_registrazione(nome, cognome, email, classe, anno_scolastico, cod_classe):
+def _invia_invito_registrazione(nome, cognome, email, data_nascita, sesso, classe, anno_scolastico, cod_classe):
     smtp_host = os.getenv("SMTP_HOST", "").strip()
     smtp_user = os.getenv("SMTP_USER", "").strip()
     smtp_password = os.getenv("SMTP_PASSWORD", "").strip()
@@ -137,7 +139,7 @@ def _invia_invito_registrazione(nome, cognome, email, classe, anno_scolastico, c
     if smtp_user and not smtp_password:
         raise RuntimeError("SMTP_PASSWORD non configurata nel file .env")
 
-    token = _token_invito(nome, cognome, email, classe, anno_scolastico, cod_classe)
+    token = _token_invito(nome, cognome, email, data_nascita, sesso, classe, anno_scolastico, cod_classe)
     link = url_for("completa_registrazione_invito", token=token, _external=True)
     messaggio = EmailMessage()
     messaggio["Subject"] = "Completa la tua registrazione"
@@ -335,10 +337,12 @@ def dashboard():
             filtro_studente_proprio = None
             nome_proprio = session.get('nome')
             cognome_proprio = session.get('cognome')
+            professore_id = None
         else:
             filtro_studente_proprio = filtro_studente
             nome_proprio = None
             cognome_proprio = None
+            professore_id = session.get('utente_id')
 
         voti = DB_tool.visualizza_voti(
             filtro_studente_proprio,
@@ -350,10 +354,21 @@ def dashboard():
             filtro_data_a,
             nome_proprio,
             cognome_proprio,
+            professore_id,
         )
     except mysql.connector.Error:
         app.logger.exception("Errore durante la lettura dei voti")
         voti = []
+
+    materie_professore = []
+    studenti_professore = []
+    anno_corrente = anno_scolastico_corrente()
+    if session.get('ruolo') == 'gestore':
+        try:
+            materie_professore = DB_tool.visualizza_materie_professore(session.get('utente_id'))
+            studenti_professore = DB_tool.visualizza_studenti_professore(session.get('utente_id'), anno_corrente)
+        except mysql.connector.Error:
+            app.logger.exception("Errore durante il caricamento delle assegnazioni del professore")
 
     return render_template(
         'dashboard.html',
@@ -361,6 +376,8 @@ def dashboard():
             'persone': db,
             'len': len(db),
             'voti': voti,
+            'materie_professore': materie_professore,
+            'studenti_professore': studenti_professore,
         },
         ruolo=session.get('ruolo'),
         filtri_voti={
@@ -408,12 +425,32 @@ def data():
     email = request.form.get('email', '').strip().lower()
     classe = request.form.get('classe', '').strip()
     anno_scolastico = request.form.get('anno_scolastico', '').strip()
+    data_nascita = request.form.get('data_nascita', '').strip()
+    sesso = request.form.get('sesso', '').strip().lower()
 
     email_valida = re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)
     if not nome or not cognome or not email_valida:
         return render_template(
             'modulo.html',
             errore="Inserisci nome, cognome ed un indirizzo email valido.",
+            ruolo=session.get('ruolo'),
+            classi=DB_tool.visualizza_classi(anno_scolastico or anno_scolastico_corrente()),
+            anno_scolastico=anno_scolastico or anno_scolastico_corrente(),
+        ), 400
+
+    try:
+        date.fromisoformat(data_nascita)
+    except (TypeError, ValueError):
+        return render_template(
+            'modulo.html', errore="Inserisci una data di nascita valida.",
+            ruolo=session.get('ruolo'),
+            classi=DB_tool.visualizza_classi(anno_scolastico or anno_scolastico_corrente()),
+            anno_scolastico=anno_scolastico or anno_scolastico_corrente(),
+        ), 400
+
+    if sesso not in {'maschio', 'femmina', 'altro'}:
+        return render_template(
+            'modulo.html', errore="Seleziona il sesso.",
             ruolo=session.get('ruolo'),
             classi=DB_tool.visualizza_classi(anno_scolastico or anno_scolastico_corrente()),
             anno_scolastico=anno_scolastico or anno_scolastico_corrente(),
@@ -448,6 +485,8 @@ def data():
             nome,
             cognome,
             email,
+            data_nascita,
+            sesso,
             classe_trovata['classe'],
             classe_trovata['anno_scolastico'],
             classe_trovata['ID'],
@@ -491,15 +530,7 @@ def completa_registrazione_invito(token):
     if request.method == 'POST':
         password = request.form.get('password', '')
         conferma_password = request.form.get('conferma_password', '')
-        data_nascita = request.form.get('data_nascita', '').strip()
-        sesso = request.form.get('sesso', '').strip()
 
-        try:
-            date.fromisoformat(data_nascita)
-        except (TypeError, ValueError):
-            return render_template('completa_registrazione.html', dati=dati, errore="Inserisci una data di nascita valida."), 400
-        if sesso not in {'maschio', 'femmina', 'altro'}:
-            return render_template('completa_registrazione.html', dati=dati, errore="Seleziona il sesso."), 400
         if len(password) < 8 or len(password) > 128:
             return render_template('completa_registrazione.html', dati=dati, errore="La password deve contenere tra 8 e 128 caratteri."), 400
         if password != conferma_password:
@@ -508,7 +539,7 @@ def completa_registrazione_invito(token):
         try:
             creato = DB_tool.completa_registrazione(
                 dati["nome"], dati["cognome"], dati["email"], password,
-                data_nascita, sesso, dati["cod_classe"],
+                dati["data_nascita"], dati["sesso"], dati["cod_classe"],
             )
         except mysql.connector.Error:
             app.logger.exception("Errore durante il completamento dell'invito")
@@ -633,6 +664,58 @@ def elimina_utente(utente_id):
 def logout():
     session.clear()
     return redirect(url_for('login'))
+
+
+@app.route('/voti/aggiungi', methods=['GET', 'POST'])
+@login_check
+def aggiungi_voto():
+    if session.get('ruolo') != 'gestore':
+        flash("Operazione riservata ai professori.", "errore")
+        return redirect(url_for('dashboard'))
+
+    if request.method == 'GET':
+        anno_corrente = anno_scolastico_corrente()
+        try:
+            materie_professore = DB_tool.visualizza_materie_professore(session.get('utente_id'))
+            studenti_professore = DB_tool.visualizza_studenti_professore(session.get('utente_id'), anno_corrente)
+            voti = DB_tool.visualizza_voti(
+                professore_id=session.get('utente_id'),
+                anno_scolastico=anno_corrente,
+            )
+        except mysql.connector.Error:
+            app.logger.exception("Errore durante il caricamento della pagina dei voti")
+            materie_professore = []
+            studenti_professore = []
+            voti = []
+
+        return render_template(
+            'aggiungi_voto.html',
+            ruolo=session.get('ruolo'),
+            materie=materie_professore,
+            studenti=studenti_professore,
+            anno_scolastico_corrente=anno_corrente,
+        )
+
+    try:
+        aggiunto, messaggio = DB_tool.inserisci_voto(
+            session.get('utente_id'),
+            request.form.get('studente_id'),
+            request.form.get('materia_id'),
+            request.form.get('voto'),
+            request.form.get('tipologia', '').strip().lower(),
+            request.form.get('peso', '1'),
+            request.form.get('periodo', '').strip().lower(),
+            request.form.get('data_voto', '').strip(),
+            request.form.get('descrizione', '').strip(),
+            anno_scolastico_corrente(),
+        )
+    except mysql.connector.Error:
+        app.logger.exception("Errore durante l'inserimento del voto")
+        flash("Errore durante il salvataggio del voto.", "errore")
+        return redirect(url_for('aggiungi_voto'))
+
+    flash(messaggio, "successo" if aggiunto else "errore")
+    return redirect(url_for('aggiungi_voto'))
 
 
 if __name__ == '__main__':

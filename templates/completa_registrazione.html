@@ -18,21 +18,6 @@
     <p>Classe: {{ dati.classe }} - {{ dati.anno_scolastico }}</p>
 
     <form method="post">
-        <label for="data_nascita">Data di nascita:</label>
-        <input type="date" id="data_nascita" name="data_nascita" required>
-
-        <br><br>
-
-        <p>Sesso:</p>
-        <input type="radio" id="invito-maschio" name="sesso" value="maschio" required>
-        <label for="invito-maschio">Maschio</label>
-        <input type="radio" id="invito-femmina" name="sesso" value="femmina">
-        <label for="invito-femmina">Femmina</label>
-        <input type="radio" id="invito-altro" name="sesso" value="altro">
-        <label for="invito-altro">Altro</label>
-
-        <br><br>
-
         <label for="password">Password (almeno 8 caratteri):</label>
         <input type="password" id="password" name="password" minlength="8" maxlength="128" autocomplete="new-password" required>
 

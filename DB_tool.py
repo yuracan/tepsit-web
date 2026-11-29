@@ -428,9 +428,107 @@ def elimina_utente(utente_id):
         conn.close()
 
 
+def visualizza_materie_professore(professore_id):
+    conn = connetti_database()
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "SELECT m.ID, m.nome FROM materie m "
+            "JOIN professori_materie pm ON pm.cod_Materia=m.ID "
+            "WHERE pm.cod_Professore=%s ORDER BY m.nome",
+            (int(professore_id),),
+        )
+        return [{"ID": riga[0], "nome": riga[1]} for riga in cursor.fetchall()]
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def visualizza_studenti_professore(professore_id, anno_scolastico):
+    anno_scolastico = str(anno_scolastico).replace("-", "/")
+    conn = connetti_database()
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "SELECT s.ID, s.nome, s.cognome, c.classe "
+            "FROM Studenti s JOIN classi c ON c.ID=s.cod_Classe "
+            "JOIN professori_classi pc ON pc.cod_Classe=c.ID "
+            "WHERE pc.cod_Professore=%s "
+            "AND REPLACE(c.anno_scolastico, '-', '/')=%s "
+            "ORDER BY c.classe, s.cognome, s.nome",
+            (int(professore_id), anno_scolastico),
+        )
+        return [{"ID": riga[0], "nome": riga[1], "cognome": riga[2], "classe": riga[3]}
+                for riga in cursor.fetchall()]
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def inserisci_voto(professore_id, studente_id, materia_id, voto, tipologia,
+                   peso, periodo, data_voto, descrizione, anno_voto):
+    anno_voto = str(anno_voto).replace("-", "/")
+    if tipologia not in {"scritto", "pratico", "orale"}:
+        return False, "Tipologia non valida"
+    if periodo not in {"trimestre", "pentamestre"}:
+        return False, "Periodo non valido"
+
+    try:
+        voto = float(voto)
+        peso = float(peso)
+        data_voto = date.fromisoformat(data_voto)
+        if voto < 0 or voto > 10 or peso <= 0:
+            return False, "Voto o peso non valido"
+        studente_id = int(studente_id)
+        materia_id = int(materia_id)
+        professore_id = int(professore_id)
+
+        anno_inizio = int(anno_voto.split("/", 1)[0])
+        if data_voto < date(anno_inizio, 9, 1) or data_voto > date(anno_inizio + 1, 8, 31):
+            return False, "La data deve appartenere all'anno scolastico corrente"
+    except (TypeError, ValueError):
+        return False, "Dati del voto non validi"
+
+    conn = connetti_database()
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "SELECT 1 FROM Studenti s JOIN classi c ON c.ID=s.cod_Classe "
+            "JOIN professori_classi pc ON pc.cod_Classe=c.ID "
+            "WHERE s.ID=%s AND pc.cod_Professore=%s "
+            "AND REPLACE(c.anno_scolastico, '-', '/')=%s",
+            (studente_id, professore_id, anno_voto),
+        )
+        if not cursor.fetchone():
+            return False, "Lo studente non appartiene alle tue classi nell'anno corrente"
+
+        cursor.execute(
+            "SELECT 1 FROM professori_materie WHERE cod_Professore=%s AND cod_Materia=%s",
+            (professore_id, materia_id),
+        )
+        if not cursor.fetchone():
+            return False, "Materia non assegnata al professore"
+
+        cursor.execute(
+            "INSERT INTO voti (voto, tipologia, peso, cod_Studente, cod_Materia, "
+            "cod_Professore, periodo, data_voto, descrizione, anno_scolastico) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            (voto, tipologia, peso, studente_id, materia_id, professore_id,
+             periodo, data_voto, (descrizione or "").strip() or None, anno_voto),
+        )
+        conn.commit()
+        return True, "Voto aggiunto correttamente"
+    except mysql.connector.Error:
+        conn.rollback()
+        raise
+    finally:
+        cursor.close()
+        conn.close()
+
+
 def visualizza_voti(studente=None, materia=None, tipologia=None, periodo=None,
                     anno_scolastico=None, data_da=None, data_a=None,
-                    nome_utente=None, cognome_utente=None):
+                    nome_utente=None, cognome_utente=None, professore_id=None):
     condizioni = []
     parametri = []
 
@@ -447,8 +545,8 @@ def visualizza_voti(studente=None, materia=None, tipologia=None, periodo=None,
         condizioni.append("v.periodo = %s")
         parametri.append(periodo)
     if anno_scolastico:
-        condizioni.append("v.anno_scolastico = %s")
-        parametri.append(anno_scolastico)
+        condizioni.append("REPLACE(v.anno_scolastico, '-', '/') = %s")
+        parametri.append(str(anno_scolastico).replace("-", "/"))
     if data_da:
         try:
             data_da = date.fromisoformat(data_da)
@@ -470,6 +568,13 @@ def visualizza_voti(studente=None, materia=None, tipologia=None, periodo=None,
         parametri.append(nome_utente)
         condizioni.append("s.cognome = %s")
         parametri.append(cognome_utente)
+    if professore_id:
+        condizioni.append("EXISTS (SELECT 1 FROM professori_materie pm WHERE pm.cod_Professore = %s AND pm.cod_Materia = v.cod_Materia)")
+        parametri.append(professore_id)
+        condizioni.append("EXISTS (SELECT 1 FROM professori_classi pc WHERE pc.cod_Professore = %s AND pc.cod_Classe = s.cod_Classe)")
+        parametri.append(professore_id)
+        condizioni.append("v.cod_Professore = %s")
+        parametri.append(professore_id)
 
     conn = connetti_database()
     cursor = conn.cursor()
