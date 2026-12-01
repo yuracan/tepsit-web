@@ -1,0 +1,7 @@
+@import url("site-common.css");
+
+body > h1 { margin: 28px 24px 16px; text-align: center; }
+body > form, .form-card, .selection-card { width: min(100% - 32px, 520px); margin: 0 auto 40px; padding: 30px; border: 1px solid var(--border); border-radius: 14px; background: #fff; box-shadow: 0 8px 24px rgba(30,35,70,.06); }
+body > form label { margin-top: 14px; }
+body > form button { margin-top: 20px; }
+fieldset { border: 1px solid var(--border); border-radius: 10px; }

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Amministrazione</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='amministrazione.css') }}">
+</head>
+<body>
+<header class="navbar">
+    <a href="{{ url_for('dashboard') }}" class="logo">Amministrazione</a>
+    <nav class="nav-menu">
+        <form action="{{ url_for('dashboard') }}" method="get"><button>Dashboard</button></form>
+        <form action="{{ url_for('logout') }}" method="post"><button class="btn-primary">Logout</button></form>
+    </nav>
+</header>
+
+<main class="main-content">
+    {% with messaggi = get_flashed_messages(with_categories=true) %}
+        {% if messaggi %}
+            {% for categoria, messaggio in messaggi %}
+                <p class="{% if categoria == 'errore' %}errore{% else %}successo{% endif %}">{{ messaggio }}</p>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <form action="{{ url_for('amministrazione') }}" method="post">
+        <section class="panel">
+            <div class="panel-header">
+                <div>
+                    <h1>Assegna studenti alle classi</h1>
+                    <p>Anno scolastico {{ anno_scolastico }}</p>
+                </div>
+            </div>
+            <div class="table-wrapper">
+                <table>
+                    <thead><tr><th>Studente</th><th>Email</th><th>Classe assegnata</th></tr></thead>
+                    <tbody>
+                    {% for studente in studenti %}
+                    <tr>
+                        <td>{{ studente['cognome'] }} {{ studente['nome'] }}</td>
+                        <td>{{ studente['email'] or '' }}</td>
+                        <td>
+                            <select name="classe_studente_{{ studente['ID'] }}">
+                                <option value="">Nessuna classe</option>
+                                {% for classe in classi %}
+                                <option value="{{ classe['ID'] }}" {% if studente['cod_classe']|string == classe['ID']|string %}selected{% endif %}>{{ classe['classe'] }} - {{ classe['anno_scolastico'] }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="3">Nessuno studente disponibile.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <div>
+                    <h1>Assegna professori a classi e materie</h1>
+                    <p>Seleziona una o più classi e materie per ogni professore.</p>
+                </div>
+            </div>
+
+            {% for professore in professori %}
+            <article class="materia-voti">
+                <div class="materia-voti-header">
+                    <h3>{{ professore['cognome'] }} {{ professore['nome'] }}</h3>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:20px">
+                    <fieldset>
+                        <legend>Classi</legend>
+                        {% for classe in classi %}
+                        <label style="display:block;margin-bottom:8px">
+                            <input type="checkbox" name="classi_professore_{{ professore['ID'] }}" value="{{ classe['ID'] }}"
+                            {% if classe['ID'] in assegnazioni[professore['ID']]['classi'] %}checked{% endif %}>
+                            {{ classe['classe'] }} - {{ classe['anno_scolastico'] }}
+                        </label>
+                        {% endfor %}
+                    </fieldset>
+                    <fieldset>
+                        <legend>Materie</legend>
+                        {% for materia in materie %}
+                        <label style="display:block;margin-bottom:8px">
+                            <input type="checkbox" name="materie_professore_{{ professore['ID'] }}" value="{{ materia['ID'] }}"
+                            {% if materia['ID'] in assegnazioni[professore['ID']]['materie'] %}checked{% endif %}>
+                            {{ materia['nome'] }}
+                        </label>
+                        {% endfor %}
+                    </fieldset>
+                </div>
+            </article>
+            {% else %}
+            <p>Nessun professore disponibile.</p>
+            {% endfor %}
+        </section>
+
+        <button type="submit" class="btn-primary">Salva assegnazioni</button>
+    </form>
+</main>
+</body>
+</html>

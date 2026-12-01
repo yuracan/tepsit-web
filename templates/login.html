@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet"  href="{{ url_for('static', filename='login.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='login-page.css') }}">
     <title>Modulo</title>
 </head>
 <body>
@@ -26,8 +26,10 @@
         <br><br>
 
         <!-- Checkbox -->
-        <input type="checkbox" id="privacy" name="privacy" value="accettata" required>
-        <label for="privacy">Accetto <a href="informativa">l'informativa sulla privacy</a></label>
+        <div class="privacy-row">
+            <input type="checkbox" id="privacy" name="privacy" value="accettata" required>
+            <label for="privacy">Accetto <a href="informativa">l'informativa sulla privacy</a></label>
+        </div>
 
         <br><br>
         {% if error == True %}
@@ -39,9 +41,13 @@
 
         <button type="reset">Cancella</button>
 
-    </form>
-    <p><a href="{{ url_for('registrazione') }}">Crea un account</a></p>
-    <p><a href="{{ url_for('rinvia_conferma') }}">Reinvia email di conferma</a></p>
+    
 
+    <nav class="auth-links" aria-label="Opzioni account">
+        <a href="{{ url_for('registrazione') }}">Crea un account</a>
+        <a href="{{ url_for('password_dimenticata') }}">Password dimenticata</a>
+        <a href="{{ url_for('rinvia_conferma') }}">Reinvia email di conferma</a>
+    </nav>
+</form>
 </body>
 </html>

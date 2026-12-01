@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modifica voto</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='modifica_voto.css') }}">
+</head>
+<body>
+<header class="navbar">
+    <a href="{{ url_for('dashboard') }}" class="logo">Modifica voto</a>
+    <nav class="nav-menu">
+        <form action="{{ url_for('dashboard') }}" method="get"><button>Dashboard</button></form>
+        <form action="{{ url_for('logout') }}" method="post"><button class="btn-primary">Logout</button></form>
+    </nav>
+</header>
+
+<main class="main-content">
+    <section class="panel">
+        <div class="panel-header">
+            <div>
+                <h1>{{ voto['studente'] }} - {{ voto['materia'] }}</h1>
+                <p>Anno scolastico {{ voto['anno_scolastico'] }}</p>
+            </div>
+        </div>
+
+        <form action="{{ url_for('modifica_voto', voto_id=voto['ID']) }}" method="post">
+            <div class="filters">
+                <div class="field"><label for="voto">Voto</label><input id="voto" name="voto" type="number" min="0" max="10" step="0.25" value="{{ voto['voto'] }}" required></div>
+                <div class="field"><label for="tipologia">Tipologia</label><select id="tipologia" name="tipologia"><option value="scritto" {% if voto['tipologia']=='scritto' %}selected{% endif %}>Scritto</option><option value="pratico" {% if voto['tipologia']=='pratico' %}selected{% endif %}>Pratico</option><option value="orale" {% if voto['tipologia']=='orale' %}selected{% endif %}>Orale</option></select></div>
+                <div class="field"><label for="peso">Peso</label><input id="peso" name="peso" type="number" min="0.01" step="0.25" value="{{ voto['peso'] }}" required></div>
+                <div class="field"><label for="periodo">Periodo</label><select id="periodo" name="periodo"><option value="trimestre" {% if voto['periodo']=='trimestre' %}selected{% endif %}>Trimestre</option><option value="pentamestre" {% if voto['periodo']=='pentamestre' %}selected{% endif %}>Pentamestre</option></select></div>
+                <div class="field"><label for="data_voto">Data</label><input id="data_voto" name="data_voto" type="date" value="{{ voto['data_voto'] }}" required></div>
+                <div class="field" style="grid-column:span 2"><label for="descrizione">Descrizione</label><input id="descrizione" name="descrizione" type="text" maxlength="255" value="{{ voto['descrizione'] or '' }}"></div>
+                <button type="submit" class="btn-primary">Salva modifica</button>
+                <a href="{{ url_for('dashboard') }}" class="btn-secondary">Annulla</a>
+            </div>
+        </form>
+    </section>
+</main>
+</body>
+</html>

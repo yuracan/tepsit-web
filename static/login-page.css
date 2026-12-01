@@ -1,0 +1,41 @@
+@import url("site-common.css");
+
+body { display: grid; place-items: center; padding: 24px; }
+body > h1 { margin-bottom: 16px; text-align: center; }
+body > form, .auth-card { width: min(100%, 420px); padding: 32px; border: 1px solid var(--border); border-radius: 16px; background: #fff; box-shadow: 0 12px 32px rgba(30,35,70,.08); }
+body > form br { display: none; }
+body > form label { margin-top: 14px; }
+body > form .privacy-row { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+body > form .privacy-row input[type="checkbox"] { width: 18px; height: 18px; min-height: 18px; margin: 0; padding: 0; }
+body > form .privacy-row label { margin: 0; font-weight: 400; line-height: 18px; }
+body > form .privacy-row label a {
+    color: var(--primary);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+body > form .privacy-row label a:hover { color: var(--primary-dark); }
+body > form button { margin-top: 20px; }
+
+.auth-links {
+    width: min(100%, 420px);
+    margin-top: 14px;
+    padding: 10px;
+    display: grid;
+    gap: 4px;
+    border-radius: 12px;
+    background: var(--primary);
+    box-shadow: 0 8px 20px rgba(99, 91, 219, 0.18);
+}
+
+.auth-links a {
+    display: block;
+    width: 100%;
+    padding: 9px 12px;
+    color: #fff;
+    font-weight: 700;
+    text-align: center;
+    border-radius: 8px;
+}
+
+.auth-links a:hover { background: var(--primary-dark); }

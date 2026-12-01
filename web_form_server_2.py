@@ -22,6 +22,14 @@ if not app.secret_key:
     raise RuntimeError("Configura FLASK_SECRET_KEY nel file .env")
 
 
+def _leggi_password_smtp():
+    password = os.getenv("SMTP_PASSWORD", "").strip()
+    host = os.getenv("SMTP_HOST", "").strip().lower()
+    if "gmail.com" in host:
+        password = re.sub(r"\s+", "", password)
+    return password
+
+
 def _token_conferma(email):
     serializer = URLSafeTimedSerializer(app.secret_key, salt="conferma-email")
     return serializer.dumps(email)
@@ -30,7 +38,7 @@ def _token_conferma(email):
 def _invia_email_conferma(email, nome):
     smtp_host = os.getenv("SMTP_HOST", "").strip()
     smtp_user = os.getenv("SMTP_USER", "").strip()
-    smtp_password = os.getenv("SMTP_PASSWORD", "").strip()
+    smtp_password = _leggi_password_smtp()
     mittente = (os.getenv("SMTP_FROM") or smtp_user).strip()
     porta = int(os.getenv("SMTP_PORT", "587"))
     timeout = int(os.getenv("SMTP_TIMEOUT", "15"))
@@ -103,6 +111,23 @@ def gestore_check(f):
     return check
 
 
+def admin_check(f):
+    @wraps(f)
+    def check(*args, **kwargs):
+        if session.get('token') != 'autorizzato':
+            return redirect(url_for('login'))
+        if session.get('ruolo') != 'admin':
+            return render_template(
+                'dashboard.html',
+                dati={'persone': DB_tool.visualizza_persone(), 'len': 0, 'voti': []},
+                ruolo=session.get('ruolo'),
+                filtri_voti={},
+                errore="Operazione riservata agli amministratori.",
+            ), 403
+        return f(*args, **kwargs)
+    return check
+
+
 def anno_scolastico_corrente():
     oggi = date.today()
     if oggi.month >= 9:
@@ -127,7 +152,7 @@ def _token_invito(nome, cognome, email, data_nascita, sesso, classe, anno_scolas
 def _invia_invito_registrazione(nome, cognome, email, data_nascita, sesso, classe, anno_scolastico, cod_classe):
     smtp_host = os.getenv("SMTP_HOST", "").strip()
     smtp_user = os.getenv("SMTP_USER", "").strip()
-    smtp_password = os.getenv("SMTP_PASSWORD", "").strip()
+    smtp_password = _leggi_password_smtp()
     mittente = (os.getenv("SMTP_FROM") or smtp_user).strip()
     porta = int(os.getenv("SMTP_PORT", "587"))
     timeout = int(os.getenv("SMTP_TIMEOUT", "15"))
@@ -168,6 +193,64 @@ def _invia_invito_registrazione(nome, cognome, email, data_nascita, sesso, class
             server.send_message(messaggio)
 
 
+def _token_reset_password(email):
+    serializer = URLSafeTimedSerializer(app.secret_key, salt="reset-password")
+    return serializer.dumps(email)
+
+
+def _invia_email_reset_password(email, nome):
+    smtp_host = os.getenv("SMTP_HOST", "").strip()
+    smtp_user = os.getenv("SMTP_USER", "").strip()
+    smtp_password = _leggi_password_smtp()
+    mittente = (os.getenv("SMTP_FROM") or smtp_user).strip()
+    porta = int(os.getenv("SMTP_PORT", "587"))
+    timeout = int(os.getenv("SMTP_TIMEOUT", "15"))
+    usa_ssl = os.getenv("SMTP_USE_SSL", "false").lower() == "true"
+    usa_starttls = os.getenv("SMTP_STARTTLS", "true").lower() == "true"
+
+    if not smtp_host or not mittente:
+        raise RuntimeError("Configurazione SMTP incompleta nel file .env")
+    if smtp_user and not smtp_password:
+        raise RuntimeError("SMTP_PASSWORD non configurata nel file .env")
+
+    token = _token_reset_password(email)
+    link = url_for("reimposta_password", token=token, _external=True)
+    messaggio = EmailMessage()
+    messaggio["Subject"] = "Reimposta la tua password"
+    messaggio["From"] = mittente
+    messaggio["To"] = email
+    messaggio.set_content(
+        f"Ciao {nome},\n\n"
+        "hai richiesto di reimpostare la password del tuo account. "
+        "Apri questo link entro un'ora:\n"
+        f"{link}\n\n"
+        "Se non hai richiesto tu questa operazione, ignora questa email."
+    )
+
+    contesto_ssl = ssl.create_default_context()
+    if usa_ssl:
+        with smtplib.SMTP_SSL(smtp_host, porta, timeout=timeout, context=contesto_ssl) as server:
+            if smtp_user:
+                server.login(smtp_user, smtp_password)
+            server.send_message(messaggio)
+    else:
+        with smtplib.SMTP(smtp_host, porta, timeout=timeout) as server:
+            if usa_starttls:
+                server.starttls(context=contesto_ssl)
+            if smtp_user:
+                server.login(smtp_user, smtp_password)
+            server.send_message(messaggio)
+
+
+def _invia_reset_password(email, nome):
+    try:
+        _invia_email_reset_password(email, nome)
+        return True
+    except (OSError, RuntimeError, smtplib.SMTPException, ValueError):
+        app.logger.exception("Invio email di reimpostazione password non riuscito")
+        return False
+
+
 @app.route('/')
 def root():
     return redirect(url_for('login'))
@@ -194,10 +277,15 @@ def login():
             session['nome'] = utente['nome']
             session['cognome'] = utente['cognome']
             session['ruolo'] = utente['ruolo']
+            session.pop('classe_id', None)
+            if utente['ruolo'] == 'gestore':
+                return redirect(url_for('scegli_classe'))
             return redirect(url_for('dashboard'))
         return render_template('login.html', error=True)
 
     if session.get('token') == 'autorizzato':
+        if session.get('ruolo') == 'gestore' and not session.get('classe_id'):
+            return redirect(url_for('scegli_classe'))
         return redirect(url_for('dashboard'))
 
     return render_template('login.html')
@@ -205,7 +293,6 @@ def login():
 
 @app.route('/registrazione', methods=['GET', 'POST'])
 def registrazione():
-    anno_corrente = anno_scolastico_corrente()
     if request.method == 'POST':
         nome = request.form.get('nome', '').strip()
         cognome = request.form.get('cognome', '').strip()
@@ -224,29 +311,49 @@ def registrazione():
             return render_template('registrazione.html', errore="La password deve contenere tra 8 e 128 caratteri."), 400
         if password != conferma_password:
             return render_template('registrazione.html', errore="Le password non coincidono."), 400
-        if not codice_configurato:
-            return render_template('registrazione.html', errore="La registrazione dei professori non è configurata."), 503
-        if not codice_professore:
-            return render_template('registrazione.html', errore="Inserisci il codice segreto professore."), 400
-        if not hmac.compare_digest(codice_professore, codice_configurato):
-            return render_template('registrazione.html', errore="Codice segreto professore non valido."), 400
+
+        ruolo = 'gestore' if codice_professore else 'base'
+        data_nascita = None
+        sesso = None
+
+        if ruolo == 'gestore':
+            if not codice_configurato:
+                return render_template('registrazione.html', errore="La registrazione dei professori non è configurata."), 503
+            if not hmac.compare_digest(codice_professore, codice_configurato):
+                return render_template('registrazione.html', errore="Codice segreto professore non valido."), 400
+        else:
+            data_nascita = request.form.get('data_nascita', '').strip()
+            sesso = request.form.get('sesso', '').strip().lower()
+
+            try:
+                date.fromisoformat(data_nascita)
+            except (TypeError, ValueError):
+                return render_template('registrazione.html', errore="Inserisci una data di nascita valida."), 400
+
+            if sesso not in {'maschio', 'femmina', 'altro'}:
+                return render_template('registrazione.html', errore="Seleziona il sesso."), 400
 
         try:
             creato = DB_tool.crea_utente(
                 nome, cognome, email, password,
-                ruolo='gestore',
+                ruolo=ruolo,
+                data_nascita=data_nascita,
+                sesso=sesso,
+                cod_classe=None,
             )
             if not creato:
                 utente = DB_tool.utente_in_attesa(email)
                 if not utente:
                     return render_template('registrazione.html', errore="Esiste già un account attivo con questa email. Effettua il login."), 400
         except mysql.connector.Error:
-            app.logger.exception("Errore durante la registrazione del professore")
+            app.logger.exception("Errore durante la registrazione")
             return render_template('registrazione.html', errore="Servizio temporaneamente non disponibile."), 503
 
         if not _invia_conferma_account(email, nome):
             return render_template('registrazione.html', messaggio="Account creato ma email non inviata. Puoi richiedere un nuovo link."), 503
-        return render_template('registrazione.html', messaggio="Registrazione professore completata. Controlla la tua email per attivare l'account.")
+
+        tipo_account = "professore" if ruolo == "gestore" else "studente"
+        return render_template('registrazione.html', messaggio=f"Registrazione {tipo_account} completata. Controlla la tua email per attivare l'account.")
 
     return render_template('registrazione.html')
 
@@ -314,6 +421,9 @@ def conferma_email(token):
 @app.route('/dashboard')
 @login_check
 def dashboard():
+    if session.get('ruolo') == 'gestore' and not session.get('classe_id'):
+        return redirect(url_for('scegli_classe'))
+
     nome = request.args.get('nome', '').strip() or None
     sesso = request.args.get('sesso', '').strip() or None
     data_da = request.args.get('data_da', '').strip() or None
@@ -331,12 +441,22 @@ def dashboard():
     filtro_anno = request.args.get('v_anno', '').strip() or None
     filtro_data_da = request.args.get('v_data_da', '').strip() or None
     filtro_data_a = request.args.get('v_data_a', '').strip() or None
+    filtro_classe = request.args.get('v_classe', '').strip()
+    if session.get('ruolo') == 'gestore':
+        filtro_classe = str(session.get('classe_id') or '')
+    else:
+        filtro_classe = filtro_classe or None
 
     try:
         if session.get('ruolo') == 'base':
             filtro_studente_proprio = None
             nome_proprio = session.get('nome')
             cognome_proprio = session.get('cognome')
+            professore_id = None
+        elif session.get('ruolo') == 'admin':
+            filtro_studente_proprio = filtro_studente
+            nome_proprio = None
+            cognome_proprio = None
             professore_id = None
         else:
             filtro_studente_proprio = filtro_studente
@@ -355,18 +475,57 @@ def dashboard():
             nome_proprio,
             cognome_proprio,
             professore_id,
+            filtro_classe,
         )
     except mysql.connector.Error:
         app.logger.exception("Errore durante la lettura dei voti")
         voti = []
 
+    voti_per_materia = {}
+    medie_per_materia = {}
+    media_totale = None
+    if session.get('ruolo') == 'base':
+        totale_pesato = 0.0
+        somma_pesi = 0.0
+
+        for voto in voti:
+            materia = voto['materia']
+            voti_per_materia.setdefault(materia, []).append(voto)
+
+            try:
+                valore = float(voto['voto'])
+                peso = float(voto['peso'])
+            except (TypeError, ValueError):
+                continue
+
+            if peso <= 0:
+                peso = 1.0
+            totale_pesato += valore * peso
+            somma_pesi += peso
+
+            medie_per_materia.setdefault(materia, {'totale': 0.0, 'pesi': 0.0})
+            medie_per_materia[materia]['totale'] += valore * peso
+            medie_per_materia[materia]['pesi'] += peso
+
+        if somma_pesi:
+            media_totale = round(totale_pesato / somma_pesi, 2)
+
+        for materia, dati_media in medie_per_materia.items():
+            if dati_media['pesi']:
+                medie_per_materia[materia] = round(
+                    dati_media['totale'] / dati_media['pesi'],
+                    2,
+                )
+
     materie_professore = []
     studenti_professore = []
+    classi_professore = []
     anno_corrente = anno_scolastico_corrente()
     if session.get('ruolo') == 'gestore':
         try:
             materie_professore = DB_tool.visualizza_materie_professore(session.get('utente_id'))
             studenti_professore = DB_tool.visualizza_studenti_professore(session.get('utente_id'), anno_corrente)
+            classi_professore = DB_tool.visualizza_classi_professore(session.get('utente_id'), anno_corrente)
         except mysql.connector.Error:
             app.logger.exception("Errore durante il caricamento delle assegnazioni del professore")
 
@@ -376,8 +535,10 @@ def dashboard():
             'persone': db,
             'len': len(db),
             'voti': voti,
-            'materie_professore': materie_professore,
-            'studenti_professore': studenti_professore,
+            'voti_per_materia': voti_per_materia,
+            'medie_per_materia': medie_per_materia,
+            'media_totale': media_totale,
+            'classi_professore': classi_professore,
         },
         ruolo=session.get('ruolo'),
         filtri_voti={
@@ -388,6 +549,7 @@ def dashboard():
             'anno': filtro_anno or '',
             'data_da': filtro_data_da or '',
             'data_a': filtro_data_a or '',
+            'classe': filtro_classe or '',
         },
     )
 
@@ -680,7 +842,7 @@ def aggiungi_voto():
             studenti_professore = DB_tool.visualizza_studenti_professore(session.get('utente_id'), anno_corrente)
             voti = DB_tool.visualizza_voti(
                 professore_id=session.get('utente_id'),
-                anno_scolastico=anno_corrente,
+                anno_scolastico=anno_corrente
             )
         except mysql.connector.Error:
             app.logger.exception("Errore durante il caricamento della pagina dei voti")
@@ -693,7 +855,7 @@ def aggiungi_voto():
             ruolo=session.get('ruolo'),
             materie=materie_professore,
             studenti=studenti_professore,
-            anno_scolastico_corrente=anno_corrente,
+            anno_scolastico_corrente=anno_corrente
         )
 
     try:
@@ -716,6 +878,206 @@ def aggiungi_voto():
 
     flash(messaggio, "successo" if aggiunto else "errore")
     return redirect(url_for('aggiungi_voto'))
+
+
+@app.route('/seleziona-classe', methods=['GET', 'POST'])
+@login_check
+@gestore_check
+def scegli_classe():
+    if session.get('classe_id'):
+        session.pop('classe_id', None)
+
+    anno_corrente = anno_scolastico_corrente()
+
+    try:
+        classi = DB_tool.visualizza_classi_professore(session.get('utente_id'), anno_corrente)
+    except mysql.connector.Error:
+        app.logger.exception("Errore durante il caricamento delle classi del professore")
+        classi = []
+
+    if request.method == 'POST':
+        classe_id = request.form.get('classe_id', '').strip()
+        classi_ids = {str(classe['ID']) for classe in classi}
+        if classe_id not in classi_ids:
+            return render_template(
+                'seleziona_classe.html',
+                classi=classi,
+                anno_scolastico=anno_corrente,
+                errore="Seleziona una classe valida.",
+            ), 400
+
+        session['classe_id'] = int(classe_id)
+        return redirect(url_for('dashboard', v_classe=classe_id))
+
+    return render_template(
+        'seleziona_classe.html',
+        classi=classi,
+        anno_scolastico=anno_corrente,
+    )
+
+
+@app.route('/password-dimenticata', methods=['GET', 'POST'])
+def password_dimenticata():
+    if request.method == 'POST':
+        email = request.form.get('email', '').strip().lower()
+        try:
+            utente = DB_tool.trova_utente_attivo(email)
+        except mysql.connector.Error:
+            app.logger.exception("Errore durante la richiesta di reset password")
+            return render_template(
+                'password_dimenticata.html',
+                errore="Servizio temporaneamente non disponibile.",
+            ), 503
+
+        if utente:
+            if not _invia_reset_password(email, utente['nome']):
+                return render_template(
+                    'password_dimenticata.html',
+                    errore="Non è stato possibile inviare l'email. Controlla la configurazione SMTP.",
+                ), 503
+
+        return render_template(
+            'password_dimenticata.html',
+            messaggio="Se l'account esiste, riceverai un link per reimpostare la password.",
+        )
+
+    return render_template('password_dimenticata.html')
+
+
+@app.route('/reimposta-password/<token>', methods=['GET', 'POST'])
+def reimposta_password(token):
+    serializer = URLSafeTimedSerializer(app.secret_key, salt="reset-password")
+    try:
+        email = serializer.loads(token, max_age=60 * 60)
+    except SignatureExpired:
+        return render_template(
+            'reimposta_password.html',
+            messaggio="Il link è scaduto. Richiedi un nuovo link.",
+            scaduto=True,
+        ), 400
+    except BadSignature:
+        return render_template(
+            'reimposta_password.html',
+            messaggio="Il link di reimpostazione non è valido.",
+        ), 400
+
+    if request.method == 'POST':
+        password = request.form.get('password', '')
+        conferma_password = request.form.get('conferma_password', '')
+
+        if len(password) < 8 or len(password) > 128:
+            return render_template(
+                'reimposta_password.html',
+                token=token,
+                errore="La password deve contenere tra 8 e 128 caratteri.",
+            ), 400
+        if password != conferma_password:
+            return render_template(
+                'reimposta_password.html',
+                token=token,
+                errore="Le password non coincidono.",
+            ), 400
+
+        try:
+            aggiornata = DB_tool.reimposta_password(email, password)
+        except mysql.connector.Error:
+            app.logger.exception("Errore durante il reset della password")
+            return render_template(
+                'reimposta_password.html',
+                token=token,
+                errore="Servizio temporaneamente non disponibile.",
+            ), 503
+
+        if not aggiornata:
+            return render_template(
+                'reimposta_password.html',
+                messaggio="Account non trovato oppure non attivo.",
+            ), 400
+
+        return render_template(
+            'conferma_email.html',
+            messaggio="Password aggiornata correttamente. Ora puoi accedere.",
+            confermato=True,
+        )
+
+    return render_template('reimposta_password.html', token=token)
+
+
+@app.route('/amministrazione', methods=['GET', 'POST'])
+@login_check
+@admin_check
+def amministrazione():
+    anno_corrente = anno_scolastico_corrente()
+
+    if request.method == 'POST':
+        try:
+            for studente in DB_tool.visualizza_studenti_amministrazione():
+                campo = f"classe_studente_{studente['ID']}"
+                if campo in request.form:
+                    DB_tool.assegna_studente_classe(studente['ID'], request.form.get(campo) or None)
+
+            for professore in DB_tool.visualizza_professori_amministrazione():
+                professore_id = professore['ID']
+                classi_ids = request.form.getlist(f"classi_professore_{professore_id}")
+                materie_ids = request.form.getlist(f"materie_professore_{professore_id}")
+                DB_tool.aggiorna_assegnazioni_professore(professore_id, classi_ids, materie_ids)
+        except mysql.connector.Error:
+            app.logger.exception("Errore durante il salvataggio delle assegnazioni")
+            flash("Errore durante il salvataggio delle assegnazioni.", "errore")
+        else:
+            flash("Assegnazioni aggiornate correttamente.", "successo")
+        return redirect(url_for('amministrazione'))
+
+    try:
+        studenti = DB_tool.visualizza_studenti_amministrazione()
+        professori = DB_tool.visualizza_professori_amministrazione()
+        classi = DB_tool.visualizza_classi()
+        materie = DB_tool.visualizza_materie()
+        assegnazioni = {}
+        for professore in professori:
+            classi_ids, materie_ids = DB_tool.assegnazione_professore(professore['ID'])
+            assegnazioni[professore['ID']] = {
+                'classi': classi_ids,
+                'materie': materie_ids,
+            }
+    except mysql.connector.Error:
+        app.logger.exception("Errore durante il caricamento della pagina amministrazione")
+        studenti, professori, classi, materie, assegnazioni = [], [], [], {}, {}
+
+    return render_template(
+        'amministrazione.html',
+        ruolo=session.get('ruolo'),
+        studenti=studenti,
+        professori=professori,
+        classi=classi,
+        materie=materie,
+        assegnazioni=assegnazioni,
+        anno_scolastico=anno_corrente,
+    )
+
+
+@app.route('/voti/<int:voto_id>/modifica', methods=['GET', 'POST'])
+@login_check
+@admin_check
+def modifica_voto(voto_id):
+    if request.method == 'POST':
+        modificato, messaggio = DB_tool.modifica_voto(
+            voto_id,
+            request.form.get('voto'),
+            request.form.get('tipologia', '').strip().lower(),
+            request.form.get('peso', '1'),
+            request.form.get('periodo', '').strip().lower(),
+            request.form.get('data_voto', '').strip(),
+            request.form.get('descrizione', '').strip(),
+        )
+        flash(messaggio, "successo" if modificato else "errore")
+        return redirect(url_for('dashboard'))
+
+    voto = DB_tool.visualizza_voto(voto_id)
+    if not voto:
+        flash("Voto non trovato.", "errore")
+        return redirect(url_for('dashboard'))
+    return render_template('modifica_voto.html', voto=voto, ruolo=session.get('ruolo'))
 
 
 if __name__ == '__main__':

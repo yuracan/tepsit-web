@@ -1,26 +1,27 @@
 # tepsit-web
 
-Applicazione web sviluppata con Flask per la gestione di utenti e dati anagrafici tramite database MySQL.
+Applicazione web sviluppata con Flask e MySQL per la gestione scolastica di studenti, professori, classi, materie e voti.
 
 ## Funzionalità
 
-- Registrazione utenti con nome, cognome, email e password
-- Conferma dell'account tramite email
-- Invio di un nuovo link di conferma
-- Login e logout con sessioni Flask
-- Password utente criptate con scrypt
-- Migrazione automatica delle vecchie password in chiaro verso hash scrypt
-- Ruoli utente `base` e `gestore`
-- Dashboard con elenco degli studenti
-- Filtri per nome, sesso e data di nascita
-- Pagina per l'inserimento dei dati anagrafici
-- Riepilogo dei dati inseriti
-- Informativa
-- Prevenzione delle SQL injection tramite query parametrizzate
+- Registrazione di studenti e professori con conferma dell'indirizzo email
+- Login, logout e reimpostazione della password tramite link temporaneo
+- Invio di email tramite SMTP con supporto SSL diretto o STARTTLS
+- Hash delle password con scrypt tramite Werkzeug
+- Migrazione automatica delle vecchie password in chiaro verso l'hash scrypt
+- Ruoli: `base` per gli studenti, `gestore` per i professori e `admin` per gli amministratori
+- Selezione della classe per i professori e assegnazione a classi e materie da parte dell'amministratore
+- Dashboard con studenti, voti e filtri per persona, materia, tipologia, periodo, anno e data
+- Inserimento, modifica ed eliminazione dei dati degli studenti da parte dei professori autorizzati
+- Inserimento e modifica dei voti da parte dei professori gestori
+- Inviti email per completare la registrazione a una classe
+- Gestione degli utenti e delle assegnazioni amministrative
+- Calcolo delle medie dei voti per materia e della media totale per gli studenti
+- Prevenzione delle SQL injection mediante query parametrizzate
 
 ## Tecnologie utilizzate
 
-- Python
+- Python 3.10 o superiore
 - Flask
 - MySQL
 - mysql-connector-python
@@ -33,12 +34,14 @@ Applicazione web sviluppata con Flask per la gestione di utenti e dati anagrafic
 
 ```text
 tepsit-web/
-├── DB_tool.py              Funzioni per database e autenticazione
-├── web_form_server_2.py    Applicazione Flask e route
-├── .env.example            Modello della configurazione ambiente
-├── requirements.txt        Dipendenze Python
-├── static/                 Fogli di stile CSS
-├── templates/              Template HTML
+├── DB_tool.py                 Funzioni per database e autenticazione
+├── web_form_server_2.py       Applicazione Flask e definizione delle route
+├── registroscolastico.sql     Schema SQL iniziale del database
+├── .env.example               Modello della configurazione ambiente
+├── requirements.txt           Dipendenze Python
+├── docs/                      Documentazione, diagramma ERD e immagini
+├── static/                    Fogli di stile CSS
+├── templates/                 Template HTML
 └── README.md
 ```
 
@@ -56,7 +59,14 @@ tepsit-web/
 cd tepsit-web
 ```
 
-2. Creare e attivare un ambiente virtuale:
+2. Su Windows creare e attivare un ambiente virtuale:
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate
+```
+
+Su Linux o macOS:
 
 ```bash
 python3 -m venv .venv
@@ -69,17 +79,27 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-4. Creare il file `.env` a partire dall'esempio:
+4. Importare lo schema MySQL:
+
+```bash
+mysql -u <utente> -p <nome_database> < registroscolastico.sql
+```
+
+In alternativa è possibile importare `registroscolastico.sql` da phpMyAdmin o da un altro client MySQL.
+
+5. Creare il file `.env` a partire dall'esempio:
+
+```bash
+copy .env.example .env
+```
+
+Su Linux o macOS:
 
 ```bash
 cp .env.example .env
 ```
 
-5. Modificare `.env` inserendo i dati reali del database, di Flask e del server email.
-
 ## Configurazione database
-
-[![Database ERD](docs/erd.svg)](https://erddocs.com/#sql=v1.H4sIAAAAAAAACt1aWXPbuhV-5684zYuklJIpOem9scczYSQ44VQifUkqrftCwhJsoyUJDQkpzf31HYiLuGqzlDjNiyPgw1m-c3CwEN0uLJ4Xk-_q3KcBWH-MYbT0F1K3CysSRpQF8L436PVFwzPni-jq4uLbt2-9xfPC_47FmF5A-IXU7QrEFxbxK-gPfuspPSUeNAwJ5gyodwU6W8HggwwDZfA3wJ5HoP_h6vI3gfoa6yIwJx5EJFyR8Ar6Su9d73LQneCQ4tGnAu7uy90V_N5TepeKJFnIFpY7E2OE4Abe6IajTm3D-aqOp8gxdOdfyDTeXEuWrZo22KaqW-rQ1gz9ej2UU584fwqpN_Dmr4pypShvriVJunj7l3dKX-mDAH00xiNn-EU11aGNTMdCtjMca0i3bz5-rGuGtxfXOyWYyJqObasiImlvkmGMx6ow3xkauo7WnggRNc1VCbo6QRYs-ePv_sO7dXcSuxHm-AFH5ArckDzRiIcsmjEPR5zOmCtAAtU98l-qxeLhkvNliEWkPQwcP6z_ujMPRxGN9QxNpNoIbPXTGGU90JYAXG3kAg14u9_vgG7YoE_HY1l0rFHEhRUOZ884bA-UEgAHAXNyHmXIDxug1AGkf9Z0dKMFARt9ghG6VadjG0R4LGTfpLzFXKP0t_NEAhJiz5nR6_PSRH0fP9GARnw5JwGvJayC2UUdmztWjCUNkEQkccFjwdODxx6K_ZwumONTPxeA98qvxKuPOQkpqaMz7drBYsB-Ie8jjoN5lwawICF4BFY04gRcn8wpfqQB9kjsNRaEQPsrmVOIGOcsHoDXAzCQx0fCOV3hjtBQoq0qC9pSfbJJcpU-SXZn7KmuORNXbN4ywcUgYY4T2-PCnMyoj732ZV8edKTOj6Q3CSrBQbAUtryM4LK0E1G8D5eZyldA5oKElM3ZichMpf0QMjNlJFj67RYPqU8iHpKW3FqQgOPk14b31MqfSnwyB0_De0nYiWgXIiZpqdhIOKp6HBqks8emtHwtQvZIooiFtRuCXO_Ri1iyU6gyXUQQH1Nv099XlE623G12C8Qjjyxgxd1aBbbAUfSNhXPnGUfPOez79zVgLDKMucBp8H3t2sawDKy8wpW4MZBO8464Ctpjh3eXDmra4wnQMNlFlwG_FHFb9nI1qG3U1daQw6iVAF4_edtOE3udIrYmz2kqyxxz7AQ4mlEuyivmpNgfiQikBXrSklu3LbmlejxkraKkvcvUGerP60-FFatPg3X7jjKzYpxtVr538qBTPSV67EnMpThM0SyknDOxioZYLLstucXE3qYUMndBoibJGYX9nqKk8X35vJUb9iBlu_bbF9SkckJWJY_nRLDyp7jlcoGT__KaXPs1rzLEpjDeETYcNKWRadwlCafdAvqnZtlWLfg6S091_NkwNfvL5Gaqj9CtpqMRxH_NGzdkjLsfXY_NsPfMIu6uLzgtNJyamn2f4uCrhv5Rf2AF1QILjdHQBjdye-vUV63SlYkc98X1S_Su_5e0ZoUtHvaU9vmFEalCGdyV26sGWGDKjTKEbBnM29HSb69HxRn1NhaxnjEduICsO24RU0dNSc3Ow7emMYF2O5nl7sqFfzMa5Iu_G7nAglhScWLcZNR0OsmwbG11_eKobE7exAzEgz6bxvQOPt1ngvKMlniUs4F5Ept4O3cK1xzmtyVxGX62NK5cC5wvkX9ovmb-xAn78nw9MPV-apLlDtv7JFkKP3uSZYvgq0iyJHcSkwQm_XGKBNxcvryiDCw7fe6ErF7-bMvHEvps6Vi-RTrv2p2XNtms3qdY1s-awf-3a33tJBB5rAVzOqPpJWZ80CEQzXBIZ5gTaZPx9cj8p0l1bCOz9GFSAlBHI7gztYlq3sPf0T20187usKD-W15BQxXRpEtOekRLKWbt4u-dZuWvTwrWZB27jJjq2h9TFNsST4Z2_Hen7tI9ZkF9vu8QC5Kzfjv5zwE2OE2Rr4EcYlE2nMTDibMM6IrNcBqs3MFUzl-tVMOc3rm0C7ADXGyMdh3mSCeTMrjTy7RiVN3Makm7CNzlaPPUOmJKHcd1dqFSUB-3nmA2701VBZi__agEZOPW-iWNpg9NNBHPWvYoo3Uj6l96NJTTiTHSbu_rL5pK0reauevdxM5aewZD9qmuZ1C7f2E9q_LDKup5TTmw8p3BmP2q0xkUb69JxygcU5_yvTZZeeSLJ6goaENDt2xT1XS7inHow-N_nL4Lt4aJtM96UmOLJRRMdItMpA-RVfjcsS7FYOgwQmNkIxiq1lAdoVqfT5DtZV8qoC3O5Ct3wZ3Cp98Gh-T9lQ_qlKcrYUFx9mHy5SwesUVpcCVB_SQiC9prmcwW64LqzZfKI7ncfxeUt3yPObRH5HfZtnt7lLdJtL98TtfFaSP5-Mhsl3v5wny7lobGZKKJmlt40Vv_KLnpuXL1RXDDk-TG18o1EmofJDc9VV6P_x_R0wlSdy4AAA)
 
 Le credenziali MySQL vengono lette dalle seguenti variabili:
 
@@ -89,6 +109,10 @@ DB_USER=utente_mysql
 DB_PASSWORD=password_mysql
 DB_NAME=nome_database
 ```
+
+Lo schema include le tabelle principali `utenti`, `studenti`, `professori`, `classi`, `materie`, `professori_classi`, `professori_materie` e `voti`.
+
+[![Database ERD](docs/erd.svg)](https://erddocs.com/#sql=v1.H4sIAAAAAAAACuVZX3OjNhB_51Ns82LnajvYl7RXZzJzHCh3TDHkAN_M9QUrtpJoCsgDstO7T98RxjYYMNg5T5s2Lw7ST_tfuyup24X503z0TZkFNATnswHaIphL3S4sSRRTFsJVb9Dri4Enzufx8OLi-fm5N3-aB9-wWNMLCb-Qul2B-MRiPoT-4Nee3JNXi9SIYM6A-kPQ6BTkfgcG8uAXwL5PYDAYXiaoLyteBGbEh5hESxINoS_3LntvB90RjijWPuRwd5_uhvCuJ_feypLkIFdI7o0sDcENnJmWp4xdy_uiGGPkWab3B7Kts2vJcRXbBddWTEdRXd0yr5OlnAbE-y6o3sDZz7I8lOWza0mSLt78dCn35T4I0HvL0Dz1k2Irqotsz0Gupxo6Mt2b9-_LhuHNxXUtBRs5Y8N1CiTS8SoalmEoQnxPtUwTJZoIEiXDRQqmMkIOLPjDu-D-MplOfadhju9xTIYwicgjjXnE4inzcczplE0ESKC6R_6tuTg8WnC-iLDwtI-B4_vkdzL1cRzTFR_VRoqLwFU-GGgzA20JYKJrE6Ahb_f752BaLphjw-iIiQRFJrDE0fQJR-2BvAPAYci8jEYb5G9boHQOyPyom-hGD0OmfQAN3SpjwwXhHge5N2u7rWyN1t_eIwlJhH1vSq9PayYaBPiRhjTmixkJeanBCpg607GZ56ywpAKSkiQT8Fn4eO-z-_w8p3PmBTTIOOBKfk12DTAnESVl5lxP1VgxZK9X-3nEHkgcs6g0njKzR9sgDbTHGgQJMPW3831ZPt9YaxtsxCcPLGT5zV6AzXEcP7No5j3h-CmDvboqAWPO6ZJNgNPwW6LaVrANWH5NjvSqE2oR1CBB3K0XVaUIAVLTJLwLeFWG25MKSlD7TJfYZJQA8ZGmlQD-_cbbV4yaFqEXp44Z5tgLcTylHE9ghjnJz8fCxBMg4SJot0atTuu21WkpPo9Y64BIbp6l_o_pZ8GrwiCdqQmCMsPmAAcZNVowf-PxNA5Jq9Pa7GLxkZxhdiNA17yIPpCIBiTkbCvsf9VvS1butWS8xmdLJiw0I1MaYL992RmcF1tDnz2KDJh6YhpRzlniCCxa8VanxSLsk10vzElcRXljwn5PlgV4vW9flm1TthFls03gcBEFMU-CZU5CjtOvsvST2qKQe2ZEKP1dnFwnwMlfvCSSGhxP0opS3av_qEgTwaKHMzqlMCcR-CQNFQLxFEd0ijmRtmFVjsye6BTDRfbOeU4CUDQN7mx9pNhf4Xf0Fdoiys5rJCg_AuU4FBFVvDrpjBjZsW07_10rVrZtyEmzmagTYmzqn8doJcuq2LVXv7W8d_r3HPvs3CESpLm4nf5zgAxeledLIIdItM3bq-XEW4R0yaZ47azM1u5kq3jRzevy3s7BDlCx0ttlmCOVXK3HtVquc15RzU02bOeBdYpWb60jttRxts60EjkB1uMvCeUyTEKXeEnPkC_-7bSR6Oy2BbU6bMpqToPV6A_ISI3dXQBma2AhqLZqJZeouqnaaCRuNBuUgrIV5Zd8FSVhZGn67dfydmOH-l4x667MauvFCQRpUiFOwLZ5cTgp88OqwmlFOTB7n0CYZhn2BIzr8-oJmO5PhMcwNGhAeaPuNIt8cVYQWVS1TMe1Fd10ixiP3j_86fUncGvZSP9opok9n7fBRrfIRqaKnNz9SJL_wTJBQwZyEaiKoyoaKtX5B2yxXV0KoD3KZMtFTp3cXXGFQp3mzAdlzNctRI7x5ibz5VY8orerUCVF_UOGzHEvteSmQ8ix3l5tHmnL5u1jVvIGe6iB5-tkq-_JsjKJ8Zfv6TI_bSkf75n9dN--MN6uJdUajXSRc3MvyOWP4FXP48UX6Ion8MrX8RIKpQ_gVU_jyfq_AZAeJGvnIAAA)
 
 ## Configurazione email SMTP
 
@@ -100,11 +124,12 @@ SMTP_PASSWORD=password_email
 SMTP_FROM=indirizzo_email
 SMTP_USE_SSL=false
 SMTP_STARTTLS=true
+SMTP_TIMEOUT=15
 ```
 
-`SMTP_PASSWORD` deve contenere la password configurata per l'invio SMTP. Alcuni provider, come Gmail, potrebbero richiedere una password applicativa o impostazioni aggiuntive sull'autenticazione.
+`SMTP_PASSWORD` deve contenere la password configurata per l'invio SMTP. Alcuni provider richiedono una password applicativa o impostazioni specifiche sull'autenticazione.
 
-È possibile usare SSL diretto impostando:
+Per SSL diretto:
 
 ```dotenv
 SMTP_USE_SSL=true
@@ -112,7 +137,7 @@ SMTP_PORT=465
 SMTP_STARTTLS=false
 ```
 
-oppure STARTTLS impostando:
+Per STARTTLS:
 
 ```dotenv
 SMTP_USE_SSL=false
@@ -122,16 +147,18 @@ SMTP_STARTTLS=true
 
 ## Configurazione Flask
 
-Generare una chiave segreta casuale e inserirla in `.env`:
+Generare una chiave segreta casuale:
 
 ```bash
-python3 -c "import secrets; print(secrets.token_hex(32))"
+python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
 ```dotenv
 FLASK_SECRET_KEY=chiave_generata
-FLASK_DEBUG=false
+CODICE_GESTORE=codice_segreto_professori
 ```
+
+`CODICE_GESTORE` permette la registrazione degli account professore/gestore. Può essere definito anche come `CODICE_PROFESSORE`.
 
 ## Avvio dell'applicazione
 
@@ -145,30 +172,45 @@ L'applicazione sarà disponibile all'indirizzo:
 http://127.0.0.1:5000
 ```
 
+Nell'avvio standard di questo progetto il server Flask è configurato in modalità debug; non deve essere esposto direttamente a Internet in produzione.
+
 ## Route principali
 
 | Percorso | Metodo | Accesso | Descrizione |
 |---|---|---|---|
+| `/` | GET | Pubblico | Reindirizza al login |
 | `/login` | GET, POST | Pubblico | Accesso utente |
-| `/registrazione` | GET, POST | Pubblico | Creazione account |
-| `/rinvia-conferma` | GET, POST | Pubblico | Richiesta di una nuova email di conferma |
-| `/conferma-email/<token>` | GET | Pubblico | Attivazione account tramite token |
-| `/dashboard` | GET | Autenticato | Visualizzazione e filtro degli studenti |
-| `/modulo` | GET | Autenticato | Form di inserimento persona |
-| `/submit` | POST | Autenticato | Salvataggio temporaneo dei dati nel riepilogo |
-| `/riepilogo` | GET | Autenticato | Visualizzazione dei dati inseriti |
-| `/informativa` | GET | Pubblico | Informativa del sito |
-| `/logout` | GET, POST | Autenticato | Uscita dall'applicazione |
+| `/registrazione` | GET, POST | Pubblico | Registrazione studente o professore |
+| `/rinvia-conferma` | GET, POST | Pubblico | Richiede un nuovo link di conferma email |
+| `/conferma-email/<token>` | GET | Pubblico | Attiva un account |
+| `/password-dimenticata` | GET, POST | Pubblico | Richiede il reset della password |
+| `/reimposta-password/<token>` | GET, POST | Pubblico | Imposta una nuova password |
+| `/dashboard` | GET | Autenticato | Visualizza studenti e voti filtrabili |
+| `/seleziona-classe` | GET, POST | Professore | Seleziona la classe di lavoro |
+| `/modulo` | GET | Professore | Mostra il modulo per invitare uno studente |
+| `/submit` | POST | Professore | Invia i dati per la registrazione di uno studente |
+| `/completa-registrazione/<token>` | GET, POST | Pubblico | Completa la registrazione ricevuta tramite invito |
+| `/studenti/<persona_id>/modifica` | POST | Profili autorizzati | Modifica uno studente |
+| `/studenti/<persona_id>/elimina` | POST | Profili autorizzati | Elimina uno studente |
+| `/utenti` | GET | Professore o amministratore | Visualizza gli utenti |
+| `/utenti/<utente_id>/modifica` | POST | Professore o amministratore | Modifica un utente |
+| `/utenti/<utente_id>/elimina` | POST | Profili autorizzati | Elimina un utente |
+| `/voti/aggiungi` | GET, POST | Professore | Aggiunge un voto |
+| `/voti/<voto_id>/modifica` | GET, POST | Amministratore | Modifica un voto |
+| `/amministrazione` | GET, POST | Amministratore | Gestisce assegnazioni di classi e materie |
+| `/informativa` | GET | Pubblico | Visualizza l'informativa |
+| `/logout` | GET, POST | Autenticato | Chiude la sessione |
 
 ## Sicurezza
 
 - Mantenere `.env` fuori dal controllo di versione
-- Non condividere chiavi segrete, password database o credenziali SMTP
+- Non condividere chiavi segrete, password del database o credenziali SMTP
 - Usare password lunghe per gli account
-- Usare HTTPS in ambiente di produzione
-- Impostare `FLASK_DEBUG=false` in produzione
+- Usare HTTPS e un server WSGI in ambiente di produzione
+- Disattivare il debug prima dell'esposizione pubblica dell'applicazione
 - Le query SQL utilizzano parametri invece della concatenazione diretta dei valori
+- I link di conferma scadono dopo 24 ore, quelli di reset password dopo un'ora e gli inviti dopo una settimana
 
 ## Note
 
-Il link di conferma email ha una durata massima di 24 ore. Il progetto usa sessioni lato Flask: in produzione è consigliabile configurare un server o una sorgente di sessione adatta e una chiave segreta stabile.
+Le sessioni sono gestite da Flask mediante cookie firmato. In produzione utilizzare una chiave segreta stabile e configurazioni appropriate per il deployment.

@@ -1,0 +1,11 @@
+@import url("site-common.css");
+
+.dashboard { width: 100%; min-height: calc(100dvh - 76px); }
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; padding: 20px 24px; }
+.field { min-width: 0; }
+.table-wrapper { padding: 0 24px 24px; }
+.media-totale { display: flex; justify-content: space-between; margin: 0 24px 20px; padding: 18px; border-radius: 10px; background: #f8f8ff; }
+.materie-voti { padding: 0 24px 24px; }
+.materia-voti { margin-bottom: 18px; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+.materia-voti-header { display: flex; justify-content: space-between; gap: 16px; padding: 16px 18px; border-bottom: 1px solid var(--border); }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }

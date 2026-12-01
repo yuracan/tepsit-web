@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seleziona classe</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='seleziona_classe.css') }}">
+</head>
+<body>
+    <header class="navbar">
+        <a href="#" class="logo">Dashboard voti</a>
+        <nav class="nav-menu">
+            <form action="{{ url_for('logout') }}" method="post">
+                <button class="btn-primary">Logout</button>
+            </form>
+        </nav>
+    </header>
+
+    <h1>Seleziona una classe</h1>
+
+    <form action="{{ url_for('scegli_classe') }}" method="post">
+        <label for="classe_id">Classe - anno {{ anno_scolastico }}:</label>
+        <select id="classe_id" name="classe_id" required>
+            <option value="">Scegli una classe</option>
+            {% for classe in classi %}
+            <option value="{{ classe['ID'] }}">{{ classe['classe'] }}</option>
+            {% endfor %}
+        </select>
+
+        {% if errore %}
+        <p style="color: #c0392b; text-align: center;">{{ errore }}</p>
+        {% endif %}
+
+        <button type="submit">Entra nella classe</button>
+    </form>
+</body>
+</html>

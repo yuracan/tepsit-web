@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='registrazione.css') }}">
     <title>Registrazione</title>
 </head>
 <body>
-    <h1>Registrazione professore</h1>
+    <h1>Registrazione account</h1>
 
     {% if errore %}
         <p class="error">{{ errore }}</p>
@@ -42,15 +42,56 @@
 
         <br><br>
 
-        <label for="codice_professore">Codice segreto professore:</label>
-        <input type="password" id="codice_professore" name="codice_professore" autocomplete="off" required>
+        <label for="data_nascita" class="campo-studente">Data di nascita:</label>
+        <input type="date" id="data_nascita" name="data_nascita" class="campo-studente">
+
+        <br><br>
+
+        <label for="sesso" class="campo-studente">Sesso:</label>
+        <select id="sesso" name="sesso" class="campo-studente">
+            <option value="">Seleziona</option>
+            <option value="maschio">Maschio</option>
+            <option value="femmina">Femmina</option>
+            <option value="altro">Altro</option>
+        </select>
+
+        <br><br>
+
+        <label for="codice_professore">Codice segreto professore (facoltativo):</label>
+        <input type="password" id="codice_professore" name="codice_professore" autocomplete="off">
+
+        <p id="tipo-account"><strong>Tipo account:</strong> Studente</p>
 
         <br><br>
 
         <button type="submit">Crea account</button>
-    </form>
+    
+        <nav class="auth-links" aria-label="Opzioni account">
+            <a href="{{ url_for('login') }}">Torna al login</a>
+            <a href="{{ url_for('rinvia_conferma') }}">Hai già richiesto un account? Reinvia la conferma</a>
+        </nav>
+</form>
+    <script>
+document.addEventListener('DOMContentLoaded', () => {
+    const codice = document.getElementById('codice_professore');
+    const tipoAccount = document.getElementById('tipo-account');
+    const campiStudente = document.querySelectorAll('.campo-studente');
 
-    <p><a href="{{ url_for('login') }}">Torna al login</a></p>
-    <p><a href="{{ url_for('rinvia_conferma') }}">Hai già richiesto un account? Reinvia la conferma</a></p>
+    function aggiornaTipoAccount() {
+        const professore = codice.value.trim().length > 0;
+        campiStudente.forEach((campo) => {
+            campo.hidden = professore;
+            if ('required' in campo) {
+                campo.required = !professore;
+            }
+        });
+        tipoAccount.innerHTML = `<strong>Tipo account:</strong> ${professore ? 'Professore' : 'Studente'}`;
+    }
+
+    codice.addEventListener('input', aggiornaTipoAccount);
+    aggiornaTipoAccount();
+});
+</script>
+
 </body>
 </html>

@@ -1,0 +1,59 @@
+@import url("site-common.css");
+
+.summary-container {
+  min-height: calc(100dvh - 76px);
+  display: grid;
+  place-items: center;
+  padding: 32px 16px;
+}
+
+.summary-card {
+  width: min(100%, 560px);
+  padding: 32px;
+}
+
+.summary-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #e4f5eb;
+  color: var(--success);
+  font-size: 26px;
+}
+
+.divider {
+  height: 1px;
+  margin: 24px 0;
+  background: var(--border);
+}
+
+.summary-section h2 {
+  color: var(--muted);
+  font-size: 13px;
+  text-transform: uppercase;
+}
+
+.summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+.notice {
+  margin-top: 24px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fafaff;
+  color: var(--muted);
+}
