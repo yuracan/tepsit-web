@@ -155,10 +155,10 @@ python -c "import secrets; print(secrets.token_hex(32))"
 
 ```dotenv
 FLASK_SECRET_KEY=chiave_generata
-CODICE_GESTORE=codice_segreto_professori
+CODICE_PROFESSORE=codice_segreto_professori
 ```
 
-`CODICE_GESTORE` permette la registrazione degli account professore/gestore. Può essere definito anche come `CODICE_PROFESSORE`.
+`CODICE_PROFESSORE` permette la registrazione degli account professore.
 
 ## Avvio dell'applicazione
 

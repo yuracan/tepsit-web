@@ -301,7 +301,7 @@ def registrazione():
         conferma_password = request.form.get('conferma_password', '')
         codice_professore = request.form.get('codice_professore', '').strip()
         codice_configurato = (
-            os.getenv('CODICE_PROFESSORE') or os.getenv('CODICE_GESTORE') or ''
+            os.getenv('CODICE_PROFESSORE') or ''
         ).strip()
 
         email_valida = re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)
