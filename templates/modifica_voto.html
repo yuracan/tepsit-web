@@ -30,7 +30,7 @@
                 <div class="field"><label for="tipologia">Tipologia</label><select id="tipologia" name="tipologia"><option value="scritto" {% if voto['tipologia']=='scritto' %}selected{% endif %}>Scritto</option><option value="pratico" {% if voto['tipologia']=='pratico' %}selected{% endif %}>Pratico</option><option value="orale" {% if voto['tipologia']=='orale' %}selected{% endif %}>Orale</option></select></div>
                 <div class="field"><label for="peso">Peso</label><input id="peso" name="peso" type="number" min="0.01" step="0.25" value="{{ voto['peso'] }}" required></div>
                 <div class="field"><label for="periodo">Periodo</label><select id="periodo" name="periodo"><option value="trimestre" {% if voto['periodo']=='trimestre' %}selected{% endif %}>Trimestre</option><option value="pentamestre" {% if voto['periodo']=='pentamestre' %}selected{% endif %}>Pentamestre</option></select></div>
-                <div class="field"><label for="data_voto">Data</label><input id="data_voto" name="data_voto" type="date" value="{{ voto['data_voto'] }}" required></div>
+                <div class="field"><label for="data_voto">Data</label><input id="data_voto" name="data_voto" type="date" value="{{ voto['data_voto'] }}" max="{{ oggi }}" required></div>
                 <div class="field" style="grid-column:span 2"><label for="descrizione">Descrizione</label><input id="descrizione" name="descrizione" type="text" maxlength="255" value="{{ voto['descrizione'] or '' }}"></div>
                 <button type="submit" class="btn-primary">Salva modifica</button>
                 <a href="{{ url_for('dashboard') }}" class="btn-secondary">Annulla</a>

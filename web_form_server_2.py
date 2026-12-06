@@ -438,7 +438,7 @@ def dashboard():
     filtro_materia = request.args.get('v_materia', '').strip() or None
     filtro_tipologia = request.args.get('v_tipologia', '').strip() or None
     filtro_periodo = request.args.get('v_periodo', '').strip() or None
-    filtro_anno = request.args.get('v_anno', '').strip() or None
+    filtro_anno = None
     filtro_data_da = request.args.get('v_data_da', '').strip() or None
     filtro_data_a = request.args.get('v_data_a', '').strip() or None
     filtro_classe = request.args.get('v_classe', '').strip()
@@ -448,6 +448,10 @@ def dashboard():
         filtro_classe = filtro_classe or None
 
     try:
+        filtro_anno = DB_tool.visualizza_anno_scolastico_piu_recente()
+        if not filtro_anno:
+            filtro_anno = anno_scolastico_corrente()
+
         if session.get('ruolo') == 'base':
             filtro_studente_proprio = None
             nome_proprio = session.get('nome')
@@ -573,7 +577,6 @@ def form():
 
 
 @app.route('/informativa')
-@login_check
 def info():
     return render_template('informativa.html')
 
@@ -1077,7 +1080,7 @@ def modifica_voto(voto_id):
     if not voto:
         flash("Voto non trovato.", "errore")
         return redirect(url_for('dashboard'))
-    return render_template('modifica_voto.html', voto=voto, ruolo=session.get('ruolo'))
+    return render_template('modifica_voto.html', voto=voto, ruolo=session.get('ruolo'), oggi=date.today().isoformat())
 
 
 if __name__ == '__main__':

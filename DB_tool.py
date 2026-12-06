@@ -544,6 +544,8 @@ def inserisci_voto(professore_id, studente_id, materia_id, voto, tipologia,
         voto = float(voto)
         peso = float(peso)
         data_voto = date.fromisoformat(data_voto)
+        if data_voto > date.today():
+            return False, "La data del voto non può essere futura"
         if voto < 0 or voto > 10 or peso <= 0:
             return False, "Voto o peso non valido"
         studente_id = int(studente_id)
@@ -979,6 +981,8 @@ def modifica_voto(voto_id, voto, tipologia, peso, periodo, data_voto, descrizion
         voto = float(voto)
         peso = float(peso)
         data_voto = date.fromisoformat(data_voto)
+        if data_voto > date.today():
+            return False, "La data del voto non può essere futura"
         if voto < 0 or voto > 10 or peso <= 0:
             return False, "Voto o peso non valido"
     except (TypeError, ValueError):
@@ -1018,6 +1022,25 @@ def risolvi_professore_id(professore_id):
         cursor.execute("SELECT ID FROM Professori WHERE ID=%s", (professore_id,))
         profilo = cursor.fetchone()
         return int(profilo[0]) if profilo else professore_id
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def visualizza_anno_scolastico_piu_recente():
+    conn = connetti_database()
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "SELECT v.anno_scolastico FROM voti v "
+            "ORDER BY CAST(SUBSTRING_INDEX(REPLACE(v.anno_scolastico, '-', '/'), '/', 1) AS UNSIGNED) DESC, "
+            "CAST(SUBSTRING_INDEX(REPLACE(v.anno_scolastico, '-', '/'), '/', -1) AS UNSIGNED) DESC "
+            "LIMIT 1"
+        )
+        riga = cursor.fetchone()
+        if not riga:
+            return None
+        return str(riga[0]).strip().replace("-", "/")
     finally:
         cursor.close()
         conn.close()
