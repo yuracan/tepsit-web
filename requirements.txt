@@ -3,3 +3,4 @@ Werkzeug
 mysql-connector-python
 python-dotenv
 itsdangerous
+gunicorn
